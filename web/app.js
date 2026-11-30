@@ -1,7 +1,6 @@
 (() => {
   'use strict';
 
-  // Telegram WebApp SDK integration
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   if (tg) {
     try {
@@ -9,9 +8,7 @@
       tg.expand();
       if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#0B0D14');
       if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor('#0B0D14');
-    } catch (_) {
-      // Ignore outside Telegram WebView
-    }
+    } catch (_) {}
   }
 
   function hapticSelection() {
@@ -39,24 +36,23 @@
   ];
 
   const CATEGORY_SECTIONS = [
-    { key: 'bundles', label: '📦 Наборы' },
-    { key: 'outfits', label: '👕 Скины' },
-    { key: 'emotes', label: '💃 Эмоции' },
-    { key: 'pickaxes', label: '⛏ Кирки' },
-    { key: 'gliders', label: '🪂 Дельтапланы' },
+    { key: 'bundles', label: '📦 Наборы', newLabel: '📦 НАБОРЫ (НОВИНКИ)' },
+    { key: 'outfits', label: '👕 Скины', newLabel: '👕 СКИНЫ (НОВИНКИ)' },
+    { key: 'emotes', label: '💃 Эмоции', newLabel: '💃 ЭМОЦИИ (НОВИНКИ)' },
+    { key: 'pickaxes', label: '⛏ Кирки', newLabel: '⛏ КИРКИ (НОВИНКИ)' },
+    { key: 'gliders', label: '🪂 Дельтапланы', newLabel: '🪂 ДЕЛЬТАПЛАНЫ (НОВИНКИ)' },
   ];
 
-  // App state
   const state = {
     data: null,
     activeTab: 'new_today',
+    sortMode: 'rarity_price', // 'rarity_price' (strict Python sort_index) | 'price_only'
     searchQuery: '',
     onlyNew: false,
     grid2x: false,
     openItem: null,
   };
 
-  // DOM elements
   const els = {
     shopDate: document.getElementById('shop-date'),
     totalBadge: document.getElementById('total-badge'),
@@ -65,6 +61,9 @@
     searchClear: document.getElementById('search-clear'),
     onlyNewCheckbox: document.getElementById('only-new-checkbox'),
     tabsScroll: document.getElementById('tabs-scroll'),
+    sortBar: document.getElementById('sort-bar'),
+    sortRarityBtn: document.getElementById('sort-rarity-btn'),
+    sortPriceBtn: document.getElementById('sort-price-btn'),
     loadingState: document.getElementById('loading-state'),
     errorState: document.getElementById('error-state'),
     errorMessage: document.getElementById('error-message'),
@@ -136,13 +135,30 @@
     return haystack.includes(q);
   }
 
-  function filterItems(items) {
+  /**
+   * Filter & sort items strictly:
+   * - Default ('rarity_price'): strictly preserves Python's sort_index (group_rank, -finalPrice, name).
+   *   NEVER re-sorts by debut/new status!
+   * - 'price_only': descending price, tie-broken by Python's sort_index.
+   */
+  function filterAndOrder(items, requireNew = false) {
     const q = state.searchQuery.trim().toLowerCase();
-    return items.filter((item) => {
-      if (state.onlyNew && !item.is_new) return false;
+    const filtered = items.filter((item) => {
+      if ((requireNew || state.onlyNew) && !item.is_new) return false;
       if (q && !matchesSearch(item, q)) return false;
       return true;
     });
+
+    if (state.sortMode === 'price_only') {
+      return filtered.slice().sort((a, b) => {
+        const priceDiff = (b.price || 0) - (a.price || 0);
+        if (priceDiff !== 0) return priceDiff;
+        return (a.sort_index ?? 0) - (b.sort_index ?? 0);
+      });
+    }
+
+    // Strict Python sort_index order
+    return filtered.slice().sort((a, b) => (a.sort_index ?? 0) - (b.sort_index ?? 0));
   }
 
   function getTabCount(tabKey) {
@@ -191,18 +207,27 @@
     els.tabsScroll.appendChild(fragment);
   }
 
+  function resolveTileSrc(item) {
+    // Always load locally baked tile from GitHub Pages first (zero Cloudflare hotlink 403!)
+    if (item.tile_url) {
+      const v = state.data && state.data.date ? `?v=${encodeURIComponent(state.data.date)}` : '';
+      return `./${item.tile_url}${v}`;
+    }
+    return item.fallback_img || VBUCK_ICON;
+  }
+
   function createTileElement(item) {
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'item-card' + (item.is_new ? ' is-new' : '');
-    const colors = item.colors || {};
-    card.style.setProperty('--c1', colors.color1 || '#2E8CE6');
-    card.style.setProperty('--c2', colors.color2 || '#164E94');
-    card.style.setProperty('--c3', colors.color3 || '#0A2247');
 
-    // If no fortnite.gg bg.jpg exists, immediately enable CSS shader fallback
-    const usesBgJpg = Boolean(item.img && item.img.includes('fortnite.gg/img/items/'));
-    if (!usesBgJpg) {
+    const colors = item.colors || {};
+    card.style.setProperty('--c1', colors.color1 || '#1B6AC9');
+    card.style.setProperty('--c2', colors.color2 || '#12468A');
+    card.style.setProperty('--c3', colors.color3 || '#0A234A');
+
+    const hasLocalTile = Boolean(item.tile_url);
+    if (!hasLocalTile) {
       card.classList.add('is-fallback');
     }
 
@@ -225,9 +250,9 @@
     img.loading = 'lazy';
     img.decoding = 'async';
     img.referrerPolicy = 'no-referrer';
-    img.src = item.img || item.fallback_img || VBUCK_ICON;
+    img.src = resolveTileSrc(item);
 
-    // Ironclad onerror handler: fallback from fortnite.gg bg.jpg -> fortnite-api render + CSS shader
+    // Emergency fallback if local tile fails to load
     img.addEventListener('error', () => {
       if (img.dataset.fallbackStage === 'done') return;
       if (img.dataset.fallbackStage !== 'api' && item.fallback_img && img.src !== item.fallback_img) {
@@ -300,6 +325,39 @@
     return grid;
   }
 
+  function renderSectionedView(cats, onlyNewItems) {
+    const fragment = document.createDocumentFragment();
+    let totalRendered = 0;
+
+    for (const sec of CATEGORY_SECTIONS) {
+      const ordered = filterAndOrder(cats[sec.key] || [], onlyNewItems);
+      if (!ordered.length) continue;
+      totalRendered += ordered.length;
+
+      const block = document.createElement('section');
+      block.className = 'section-block';
+
+      const header = document.createElement('div');
+      header.className = 'section-header';
+
+      const title = document.createElement('h2');
+      title.className = 'section-title';
+      title.textContent = onlyNewItems ? sec.newLabel : sec.label;
+
+      const count = document.createElement('span');
+      count.className = 'section-count';
+      count.textContent = `${ordered.length} шт.`;
+
+      header.appendChild(title);
+      header.appendChild(count);
+      block.appendChild(header);
+      block.appendChild(renderGrid(ordered));
+      fragment.appendChild(block);
+    }
+
+    return { fragment, totalRendered };
+  }
+
   function renderCatalog() {
     if (!state.data) return;
     els.catalogRoot.innerHTML = '';
@@ -307,68 +365,44 @@
     const cats = state.data.categories || {};
     let totalRendered = 0;
 
-    if (state.activeTab === 'all') {
-      const fragment = document.createDocumentFragment();
-      for (const sec of CATEGORY_SECTIONS) {
-        const filtered = filterItems(cats[sec.key] || []);
-        if (!filtered.length) continue;
-        totalRendered += filtered.length;
-
-        const block = document.createElement('section');
-        block.className = 'section-block';
-
-        const header = document.createElement('div');
-        header.className = 'section-header';
-
-        const title = document.createElement('h2');
-        title.className = 'section-title';
-        title.textContent = sec.label;
-
-        const count = document.createElement('span');
-        count.className = 'section-count';
-        count.textContent = `${filtered.length} шт.`;
-
-        header.appendChild(title);
-        header.appendChild(count);
-        block.appendChild(header);
-        block.appendChild(renderGrid(filtered));
-        fragment.appendChild(block);
-      }
-      els.catalogRoot.appendChild(fragment);
+    if (state.activeTab === 'new_today') {
+      // Structured sub-sections for New Today: НАБОРЫ -> СКИНЫ -> ЭМОЦИИ -> КИРКИ -> ДЕЛЬТАПЛАНЫ
+      const res = renderSectionedView(cats, true);
+      totalRendered = res.totalRendered;
+      els.catalogRoot.appendChild(res.fragment);
+    } else if (state.activeTab === 'all') {
+      const res = renderSectionedView(cats, false);
+      totalRendered = res.totalRendered;
+      els.catalogRoot.appendChild(res.fragment);
     } else {
-      const source =
-        state.activeTab === 'new_today'
-          ? state.data.new_today || []
-          : cats[state.activeTab] || [];
-      const filtered = filterItems(source);
-      totalRendered = filtered.length;
-      if (filtered.length > 0) {
-        els.catalogRoot.appendChild(renderGrid(filtered));
+      const ordered = filterAndOrder(cats[state.activeTab] || [], false);
+      totalRendered = ordered.length;
+      if (ordered.length > 0) {
+        els.catalogRoot.appendChild(renderGrid(ordered));
       }
     }
 
     els.emptyState.classList.toggle('hidden', totalRendered > 0);
   }
 
-  // Modal logic
   function openModal(item) {
     state.openItem = item;
     hapticImpact('light');
 
     const colors = item.colors || {};
-    els.modalArtWrap.style.setProperty('--c1', colors.color1 || '#2E8CE6');
-    els.modalArtWrap.style.setProperty('--c2', colors.color2 || '#164E94');
-    els.modalArtWrap.style.setProperty('--c3', colors.color3 || '#0A2247');
+    els.modalArtWrap.style.setProperty('--c1', colors.color1 || '#1B6AC9');
+    els.modalArtWrap.style.setProperty('--c2', colors.color2 || '#12468A');
+    els.modalArtWrap.style.setProperty('--c3', colors.color3 || '#0A234A');
 
-    // Artwork with fallback
+    const localSrc = resolveTileSrc(item);
     els.modalImg.dataset.fallbackStage = '';
     els.modalImg.alt = item.name;
-    els.modalImg.src = item.fallback_img || item.img || VBUCK_ICON;
+    els.modalImg.src = localSrc;
     els.modalImg.onerror = () => {
       if (els.modalImg.dataset.fallbackStage === 'done') return;
-      if (els.modalImg.dataset.fallbackStage !== 'primary' && item.img && els.modalImg.src !== item.img) {
-        els.modalImg.dataset.fallbackStage = 'primary';
-        els.modalImg.src = item.img;
+      if (els.modalImg.dataset.fallbackStage !== 'api' && item.fallback_img && els.modalImg.src !== item.fallback_img) {
+        els.modalImg.dataset.fallbackStage = 'api';
+        els.modalImg.src = item.fallback_img;
       } else {
         els.modalImg.dataset.fallbackStage = 'done';
         els.modalImg.src = VBUCK_ICON;
@@ -378,7 +412,7 @@
     els.modalBadge.className = `modal-badge badge-${item.badge_type || 'staying'}`;
     els.modalBadge.textContent = item.badge_full || item.badge_text || '';
 
-    const seriesOrRarity = item.series_name || item.rarity_name || 'Обычный';
+    const seriesOrRarity = item.series_name || item.rarity_name || 'Стандартная';
     els.modalRarityPill.textContent = seriesOrRarity;
     els.modalRarityPill.style.borderColor = colors.color1 || '';
     els.modalCategoryPill.textContent = item.category_label || '';
@@ -427,7 +461,6 @@
     els.modalDaysRow.textContent = pluralDays(item.days_in_row || 1);
     els.modalAppearances.textContent = `${item.appearances || 1} раз`;
 
-    // Bundle contents
     const inside = item.items_inside || [];
     if (inside.length > 0) {
       els.modalInsideList.innerHTML = '';
@@ -513,6 +546,18 @@
     hapticSelection();
   });
 
+  function setSortMode(mode) {
+    if (state.sortMode === mode) return;
+    state.sortMode = mode;
+    els.sortRarityBtn.classList.toggle('active', mode === 'rarity_price');
+    els.sortPriceBtn.classList.toggle('active', mode === 'price_only');
+    hapticSelection();
+    renderCatalog();
+  }
+
+  els.sortRarityBtn.addEventListener('click', () => setSortMode('rarity_price'));
+  els.sortPriceBtn.addEventListener('click', () => setSortMode('price_only'));
+
   let searchTimer = null;
   els.searchInput.addEventListener('input', (e) => {
     state.searchQuery = e.target.value;
@@ -537,11 +582,11 @@
 
   els.retryBtn.addEventListener('click', loadShopData);
 
-  // Fetch shop_data.json with cache-busting query param
   async function loadShopData() {
     els.loadingState.classList.remove('hidden');
     els.errorState.classList.add('hidden');
     els.emptyState.classList.add('hidden');
+    els.sortBar.classList.add('hidden');
     els.catalogRoot.innerHTML = '';
 
     try {
@@ -559,11 +604,11 @@
         : `Дата: ${data.date || '—'}`;
       els.totalBadge.textContent = String((data.counts && data.counts.total) || 0);
 
-      // Default tab: "🔥 Новинки" if today has new items, otherwise "📦 Наборы" / "🌐 Все подряд"
       const hasNewToday = Array.isArray(data.new_today) && data.new_today.length > 0;
       state.activeTab = hasNewToday ? 'new_today' : 'bundles';
 
       els.loadingState.classList.add('hidden');
+      els.sortBar.classList.remove('hidden');
       renderTabs();
       renderCatalog();
     } catch (err) {

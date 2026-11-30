@@ -2,28 +2,44 @@
 """
 Fortnite Item Shop -> Telegram Mini App (GitHub Pages) + Telegram Channel Notifier.
 
+Features:
+- Polls fortnite-api.com/v2/shop?language=ru (plus EN enrichment) with UTC cache protection.
+- Fetches BOTH fortnite.gg/api/items.json and fortnite.gg/api/bundles.json via curl_cffi (chrome124).
+- Downloads original fortnite.gg bg.jpg tiles and series textures locally into web/tiles/ in parallel
+  (ThreadPoolExecutor(max_workers=16)) so Telegram WebView never hits Cloudflare 403/hotlink blocks.
+- Composites 1:1 in-game tiles via Pillow for bundles/items lacking a unified bg.jpg using official
+  series textures or canonical Fortnite rarity/shop dark-blue (#1B6AC9 -> #0A234A) backgrounds
+  (never acidic tab colors from entry['colors']).
+- Strict unified (group_rank, -finalPrice, name_ru) sorting across all 5 categories.
+
 Modes:
-  python update_shop.py                # Build web/shop_data.json + history.json AND notify Telegram
-  python update_shop.py --build-only   # Only fetch, analyze, and write web/shop_data.json + history.json
-  python update_shop.py --notify-only  # Only read web/shop_data.json and send Telegram notification
-  python update_shop.py --no-poll      # Skip UTC date polling (useful for local debugging)
+  python update_shop.py                # Build web/shop_data.json + web/tiles/ + history.json AND notify
+  python update_shop.py --build-only   # Build data & local tiles only
+  python update_shop.py --notify-only  # Send Telegram notification only
+  python update_shop.py --no-poll      # Skip UTC date polling (local debug)
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
+import io
 import json
 import logging
+import math
 import os
 import re
+import shutil
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 import requests
+from PIL import Image, ImageDraw, ImageFilter
 
 try:
     from curl_cffi import requests as cffi_requests
@@ -36,17 +52,24 @@ except ImportError:
 
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = BASE_DIR / "web"
+TILES_DIR = WEB_DIR / "tiles"
 SHOP_DATA_PATH = WEB_DIR / "shop_data.json"
 HISTORY_PATH = BASE_DIR / "history.json"
 
 FORTNITE_API_SHOP_URL = "https://fortnite-api.com/v2/shop"
 FORTNITE_GG_ITEMS_URL = "https://fortnite.gg/api/items.json"
+FORTNITE_GG_BUNDLES_URL = "https://fortnite.gg/api/bundles.json"
 FORTNITE_GG_IMG_TEMPLATE = "https://fortnite.gg/img/items/{fngg_id}/bg.jpg"
 VBUCK_ICON_URL = "https://fortnite-api.com/images/vbuck.png"
 
 POLL_MAX_ATTEMPTS = 10
 POLL_INTERVAL_SECONDS = 25
 HTTP_TIMEOUT = 25
+DOWNLOAD_WORKERS = 16
+
+# 276:296 aspect ratio @ 2x Retina
+TILE_WIDTH = 552
+TILE_HEIGHT = 592
 
 CATEGORY_ORDER = ("bundles", "outfits", "emotes", "pickaxes", "gliders")
 CATEGORY_LABELS_RU = {
@@ -96,33 +119,34 @@ EXCLUDED_EMOTE_TYPES = {
     "athenatoy",
 }
 
-# Series priority (lower = higher priority)
-SERIES_PRIORITY = {
-    "marvelseries": 0,
-    "columbusseries": 1,       # Star Wars
-    "dcuseries": 2,            # DC
-    "platformseries": 3,       # Gaming Legends
-    "creatorcollabseries": 4,  # Icon Series
-    "cubeseries": 5,           # Dark Series
-    "lavaseries": 6,           # Lava Series
-    "frozenseries": 7,         # Frozen Series
-    "shadowseries": 8,         # Shadow Series
-    "slurpseries": 9,          # Slurp Series
+# Unified group_rank hierarchy (1..17, lower = higher priority)
+SERIES_GROUP_RANK: dict[str, int] = {
+    "marvelseries": 1,
+    "columbusseries": 2,       # Star Wars
+    "dcuseries": 3,            # DC
+    "platformseries": 4,       # Gaming Legends
+    "creatorcollabseries": 5,  # Icon Series
+    "cubeseries": 6,           # Dark Series
+    "lavaseries": 7,           # Lava Series
+    "frozenseries": 8,         # Frozen Series
+    "shadowseries": 9,         # Shadow Series
+    "slurpseries": 10,         # Slurp Series
+}
+OTHER_SERIES_RANK = 11
+
+RARITY_GROUP_RANK: dict[str, int] = {
+    "mythic": 12,
+    "legendary": 13,
+    "epic": 14,
+    "rare": 15,
+    "standardshop": 16,  # Modern Chapter 5-7 skins / collabs with Common or missing rarity
+    "uncommon": 17,      # Classic green Uncommon
 }
 
-# Standard rarity priority (lower = higher priority)
-RARITY_PRIORITY = {
-    "mythic": 0,
-    "legendary": 1,
-    "epic": 2,
-    "rare": 3,
-    "uncommon": 4,
-    "common": 5,
-}
-
-# Fallback shader palettes when entry.colors is missing
-RARITY_FALLBACK_COLORS: dict[str, tuple[str, str, str]] = {
-    "marvelseries": ("#C52222", "#761010", "#3A0606"),
+# Canonical in-game Fortnite radial gradient backgrounds (center -> edge)
+# Strictly NO acidic entry['colors'] and NO green/gray for modern StandardShop skins!
+CANONICAL_BG_PALETTES: dict[str, tuple[str, str, str]] = {
+    "marvelseries": ("#C52222", "#761010", "#380606"),
     "columbusseries": ("#1B56C4", "#0C2764", "#050E26"),
     "dcuseries": ("#3D526B", "#1E2B3A", "#0C131C"),
     "platformseries": ("#4B28B5", "#29146B", "#120836"),
@@ -136,8 +160,8 @@ RARITY_FALLBACK_COLORS: dict[str, tuple[str, str, str]] = {
     "legendary": ("#D97828", "#8F3D0E", "#401805"),
     "epic": ("#9D4EDD", "#5E1F9C", "#2A0B4D"),
     "rare": ("#2E8CE6", "#164E94", "#0A2247"),
+    "standardshop": ("#1B6AC9", "#12468A", "#0A234A"),
     "uncommon": ("#4BA832", "#245E16", "#102E09"),
-    "common": ("#6E7785", "#3E4550", "#1E2229"),
 }
 
 MONTHS_RU_GENITIVE = (
@@ -163,25 +187,27 @@ logging.basicConfig(
 )
 log = logging.getLogger("fortnite_shop_bot")
 
+# Cache pre-rendered radial gradient backgrounds by palette key
+_GRADIENT_CACHE: dict[str, Image.Image] = {}
+
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
-def normalize_hex_color(raw: str | None) -> str | None:
-    """Convert Fortnite API color string (e.g. '591d93ff' or '#591d93') to '#RRGGBB'."""
-    if not raw or not isinstance(raw, str):
-        return None
-    cleaned = raw.strip().lstrip("#")
-    if len(cleaned) == 8 and re.fullmatch(r"[0-9a-fA-F]{8}", cleaned):
-        return f"#{cleaned[:6].upper()}"
-    if len(cleaned) == 6 and re.fullmatch(r"[0-9a-fA-F]{6}", cleaned):
-        return f"#{cleaned.upper()}"
-    return None
+def hex_to_rgb(hex_str: str) -> tuple[int, int, int]:
+    s = hex_str.strip().lstrip("#")
+    return int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
+
+
+def make_safe_filename(raw_id: str) -> str:
+    """Produce a short, filesystem-safe, deterministic identifier."""
+    slug = re.sub(r"[^a-z0-9_-]+", "_", raw_id.lower()).strip("_")[:48]
+    digest = hashlib.md5(raw_id.encode("utf-8")).hexdigest()[:8]
+    return f"{slug}_{digest}" if slug else digest
 
 
 def parse_iso_date(value: str | None) -> date | None:
-    """Parse YYYY-MM-DD from an ISO-8601 string."""
     if not value or not isinstance(value, str):
         return None
     try:
@@ -191,7 +217,6 @@ def parse_iso_date(value: str | None) -> date | None:
 
 
 def format_date_ru(iso_date_str: str) -> str:
-    """Format '2026-11-30' -> '30 ноября 2026'."""
     d = parse_iso_date(iso_date_str)
     if not d:
         return iso_date_str
@@ -199,7 +224,6 @@ def format_date_ru(iso_date_str: str) -> str:
 
 
 def plural_days_ru(n: int) -> str:
-    """Return Russian plural form for days: '1 ДЕНЬ', '2 ДНЯ', '5 ДНЕЙ'."""
     n_abs = abs(n)
     mod100 = n_abs % 100
     mod10 = n_abs % 10
@@ -215,12 +239,10 @@ def plural_days_ru(n: int) -> str:
 
 
 def format_price_ru(price: int) -> str:
-    """Format integer price with thin space separator: 1500 -> '1 500'."""
     return f"{price:,}".replace(",", " ")
 
 
 def normalize_type(type_obj: dict[str, Any] | None) -> tuple[str, str]:
-    """Return (lower_value, lower_backend_value) from a brItem.type object."""
     if not isinstance(type_obj, dict):
         return "", ""
     val = str(type_obj.get("value") or "").strip().lower()
@@ -229,7 +251,6 @@ def normalize_type(type_obj: dict[str, Any] | None) -> tuple[str, str]:
 
 
 def classify_br_item_type(item: dict[str, Any]) -> str | None:
-    """Map a brItem to one of 'outfits', 'emotes', 'pickaxes', 'gliders', or None."""
     val, backend = normalize_type(item.get("type"))
     if val in EXCLUDED_EMOTE_TYPES or backend in EXCLUDED_EMOTE_TYPES:
         return None
@@ -241,7 +262,6 @@ def classify_br_item_type(item: dict[str, Any]) -> str | None:
 
 
 def get_series_key(item: dict[str, Any] | None) -> str:
-    """Extract normalized lowercase series backendValue."""
     if not isinstance(item, dict):
         return ""
     series = item.get("series")
@@ -251,38 +271,84 @@ def get_series_key(item: dict[str, Any] | None) -> str:
 
 
 def get_rarity_key(item: dict[str, Any] | None) -> str:
-    """Extract normalized lowercase rarity value."""
+    """
+    Extract normalized rarity key.
+    Modern Chapter 5-7 items with 'common' or missing rarity map to 'standardshop'
+    (canonical dark-blue shop background, ranked above green 'uncommon').
+    """
     if not isinstance(item, dict):
-        return "common"
+        return "standardshop"
     rarity = item.get("rarity")
     if not isinstance(rarity, dict):
-        return "common"
+        return "standardshop"
     val = str(rarity.get("value") or "").strip().lower()
-    if val in RARITY_PRIORITY:
-        return val
-    backend = str(rarity.get("backendValue") or "").strip().lower()
-    backend_short = backend.split("::")[-1]
-    if backend_short in RARITY_PRIORITY:
-        return backend_short
-    return val or "common"
+    backend = str(rarity.get("backendValue") or "").strip().lower().split("::")[-1]
+    for candidate in (val, backend):
+        if candidate in ("mythic", "legendary", "epic", "rare", "uncommon"):
+            return candidate
+    return "standardshop"
 
 
-def get_series_rank(series_key: str) -> int:
-    if not series_key:
-        return 100
-    return SERIES_PRIORITY.get(series_key, 10)
+def compute_group_rank(series_key: str, rarity_key: str) -> int:
+    """Unified 1..17 group rank for strict sorting."""
+    if series_key:
+        return SERIES_GROUP_RANK.get(series_key, OTHER_SERIES_RANK)
+    return RARITY_GROUP_RANK.get(rarity_key, RARITY_GROUP_RANK["standardshop"])
 
 
-def get_rarity_rank(rarity_key: str) -> int:
-    return RARITY_PRIORITY.get(rarity_key, 5)
+def get_canonical_colors(series_key: str, rarity_key: str) -> dict[str, str]:
+    """Return canonical in-game palette colors (never acidic entry['colors'])."""
+    key = series_key if series_key in CANONICAL_BG_PALETTES else rarity_key
+    c1, c2, c3 = CANONICAL_BG_PALETTES.get(key, CANONICAL_BG_PALETTES["standardshop"])
+    return {"color1": c1, "color2": c2, "color3": c3}
 
 
 # ---------------------------------------------------------------------------
-# Network Fetching
+# HTTP Helpers (curl_cffi chrome124 + requests fallback)
 # ---------------------------------------------------------------------------
+
+def http_get_bytes(url: str, use_cffi: bool = True, timeout: int = HTTP_TIMEOUT) -> bytes | None:
+    """Download raw bytes from URL using curl_cffi (chrome124) with requests fallback."""
+    if use_cffi and cffi_requests is not None:
+        try:
+            resp = cffi_requests.get(url, impersonate="chrome124", timeout=timeout)
+            if resp.status_code == 200 and resp.content:
+                return resp.content
+        except Exception:
+            pass
+
+    try:
+        resp = requests.get(
+            url,
+            headers={
+                "User-Agent": (
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) "
+                    "Chrome/124.0.0.0 Safari/537.36"
+                ),
+                "Accept": "*/*",
+            },
+            timeout=timeout,
+        )
+        if resp.status_code == 200 and resp.content:
+            return resp.content
+    except Exception:
+        pass
+    return None
+
+
+def http_get_json(url: str, use_cffi: bool = True, timeout: int = HTTP_TIMEOUT) -> Any:
+    raw = http_get_bytes(url, use_cffi=use_cffi, timeout=timeout)
+    if not raw:
+        return None
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except Exception:
+        return None
+
 
 def build_api_headers() -> dict[str, str]:
-    headers = {"User-Agent": "fortnite-shop-tma/2.0"}
+    headers = {"User-Agent": "fortnite-shop-tma/3.0"}
     api_key = os.getenv("FORTNITE_API_KEY", "").strip()
     if api_key:
         headers["Authorization"] = api_key
@@ -290,10 +356,6 @@ def build_api_headers() -> dict[str, str]:
 
 
 def fetch_fortnite_shop(language: str = "ru", poll_utc_today: bool = True) -> dict[str, Any]:
-    """
-    Fetch Fortnite shop JSON from fortnite-api.com/v2/shop.
-    When poll_utc_today=True, polls up to 10 times (25s apart) until data.date matches today's UTC date.
-    """
     target_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     url = f"{FORTNITE_API_SHOP_URL}?language={language}"
     headers = build_api_headers()
@@ -306,8 +368,7 @@ def fetch_fortnite_shop(language: str = "ru", poll_utc_today: bool = True) -> di
             resp.raise_for_status()
             payload = resp.json()
             data = payload.get("data") or {}
-            shop_date_raw = str(data.get("date") or "")
-            shop_date = shop_date_raw[:10]
+            shop_date = str(data.get("date") or "")[:10]
             last_payload = payload
 
             if not poll_utc_today or shop_date == target_date:
@@ -321,7 +382,7 @@ def fetch_fortnite_shop(language: str = "ru", poll_utc_today: bool = True) -> di
                 return payload
 
             log.warning(
-                "Stale cache detected (%s != UTC today %s). Attempt %d/%d — waiting %ds...",
+                "Stale cache (%s != UTC today %s). Attempt %d/%d — waiting %ds...",
                 shop_date,
                 target_date,
                 attempt,
@@ -329,13 +390,7 @@ def fetch_fortnite_shop(language: str = "ru", poll_utc_today: bool = True) -> di
                 POLL_INTERVAL_SECONDS,
             )
         except Exception as exc:
-            log.warning(
-                "Error fetching Fortnite API (%s) on attempt %d/%d: %s",
-                language,
-                attempt,
-                max_attempts,
-                exc,
-            )
+            log.warning("Error fetching Fortnite API (%s) attempt %d/%d: %s", language, attempt, max_attempts, exc)
 
         if attempt < max_attempts:
             time.sleep(POLL_INTERVAL_SECONDS)
@@ -346,106 +401,162 @@ def fetch_fortnite_shop(language: str = "ru", poll_utc_today: bool = True) -> di
     raise RuntimeError(f"Failed to fetch Fortnite shop ({language}) after {max_attempts} attempts.")
 
 
-def fetch_fngg_items_map() -> dict[str, int | str]:
+def fetch_fngg_mappings() -> tuple[dict[str, str], dict[str, str]]:
     """
-    Fetch https://fortnite.gg/api/items.json using curl_cffi (chrome124) with fallback to requests.
-    Normalizes all dictionary keys to lowercase for reliable lookups.
+    Fetch BOTH https://fortnite.gg/api/items.json and https://fortnite.gg/api/bundles.json
+    via curl_cffi (chrome124) with requests fallback. Keys are normalized to lowercase.
     """
-    raw_data: Any = None
-    if cffi_requests is not None:
-        try:
-            log.info("Fetching fortnite.gg items map via curl_cffi (chrome124)...")
-            resp = cffi_requests.get(
-                FORTNITE_GG_ITEMS_URL,
-                impersonate="chrome124",
-                timeout=HTTP_TIMEOUT,
-            )
-            resp.raise_for_status()
-            raw_data = resp.json()
-        except Exception as exc:
-            log.warning("curl_cffi request to fortnite.gg failed (%s); falling back to requests.", exc)
+    items_map: dict[str, str] = {}
+    bundles_map: dict[str, str] = {}
 
-    if raw_data is None:
-        try:
-            log.info("Fetching fortnite.gg items map via requests fallback...")
-            resp = requests.get(
-                FORTNITE_GG_ITEMS_URL,
-                headers={
-                    "User-Agent": (
-                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                        "AppleWebKit/537.36 (KHTML, like Gecko) "
-                        "Chrome/124.0.0.0 Safari/537.36"
-                    ),
-                    "Accept": "application/json,text/plain,*/*",
-                },
-                timeout=HTTP_TIMEOUT,
-            )
-            resp.raise_for_status()
-            raw_data = resp.json()
-        except Exception as exc:
-            log.warning("requests fallback to fortnite.gg failed (%s); continuing without bg.jpg map.", exc)
-            return {}
-
-    normalized: dict[str, int | str] = {}
-    if isinstance(raw_data, dict):
-        for k, v in raw_data.items():
+    raw_items = http_get_json(FORTNITE_GG_ITEMS_URL, use_cffi=True)
+    if isinstance(raw_items, dict):
+        for k, v in raw_items.items():
             if isinstance(k, str) and v is not None:
-                normalized[k.strip().lower()] = v
-    log.info("Loaded %d entries from fortnite.gg items map.", len(normalized))
-    return normalized
+                items_map[k.strip().lower()] = str(v)
+    log.info("Loaded %d entries from fortnite.gg/api/items.json", len(items_map))
+
+    raw_bundles = http_get_json(FORTNITE_GG_BUNDLES_URL, use_cffi=True)
+    if isinstance(raw_bundles, dict):
+        for k, v in raw_bundles.items():
+            if not isinstance(k, str):
+                continue
+            kl = k.strip().lower()
+            if isinstance(v, (int, str)):
+                bundles_map[kl] = str(v)
+            elif isinstance(v, dict):
+                fngg_id = v.get("id") or v.get("itemId")
+                if fngg_id is not None:
+                    bundles_map[kl] = str(fngg_id)
+                for alias_field in ("name", "devName", "displayAsset", "id"):
+                    alias = v.get(alias_field)
+                    if isinstance(alias, str) and alias.strip() and fngg_id is not None:
+                        bundles_map[alias.strip().lower()] = str(fngg_id)
+    elif isinstance(raw_bundles, list):
+        for obj in raw_bundles:
+            if not isinstance(obj, dict):
+                continue
+            fngg_id = obj.get("id") or obj.get("itemId")
+            if fngg_id is None:
+                continue
+            for alias_field in ("key", "devName", "name", "displayAsset", "offerId"):
+                alias = obj.get(alias_field)
+                if isinstance(alias, str) and alias.strip():
+                    bundles_map[alias.strip().lower()] = str(fngg_id)
+    log.info("Loaded %d entries from fortnite.gg/api/bundles.json", len(bundles_map))
+    return items_map, bundles_map
 
 
 # ---------------------------------------------------------------------------
-# Entry Extraction, Fallback Images, Colors & Analytics
+# Priority Selection for Bundles & Single Items
 # ---------------------------------------------------------------------------
 
-def resolve_fngg_id(
+def select_primary_br_item(br_items: list[dict[str, Any]], is_bundle: bool) -> tuple[dict[str, Any] | None, str | None]:
+    """
+    For single items: pick primary allowed BR item (outfit -> emote -> pickaxe -> glider).
+    For bundles: pick the highest-priority item (lowest group_rank) among outfits first;
+    if the bundle contains no outfits, pick the highest-priority item among all items in the bundle.
+    """
+    if not is_bundle:
+        type_prio = {"outfits": 0, "emotes": 1, "pickaxes": 2, "gliders": 3}
+        best_item = None
+        best_cat = None
+        best_score = 999
+        for item in br_items:
+            cat = classify_br_item_type(item)
+            if cat is not None and type_prio[cat] < best_score:
+                best_score = type_prio[cat]
+                best_item = item
+                best_cat = cat
+        return best_item, best_cat
+
+    # Bundle: verify at least one allowed BR item (outfit / emote / pickaxe / glider)
+    allowed_items = [item for item in br_items if classify_br_item_type(item) is not None]
+    if not allowed_items:
+        return None, None
+
+    outfits = [item for item in br_items if classify_br_item_type(item) == "outfits"]
+    pool = outfits if outfits else br_items
+
+    def item_rank_key(item: dict[str, Any]) -> tuple[int, int]:
+        sk = get_series_key(item)
+        rk = get_rarity_key(item)
+        has_series_img = 0 if (isinstance(item.get("series"), dict) and item["series"].get("image")) else 1
+        return (compute_group_rank(sk, rk), has_series_img)
+
+    best_item = min(pool, key=item_rank_key)
+    return best_item, "bundles"
+
+
+def resolve_fngg_ids(
     entry: dict[str, Any],
-    primary_item: dict[str, Any] | None,
+    primary_item: dict[str, Any],
     is_bundle: bool,
-    fngg_map: dict[str, int | str],
-) -> int | str | None:
-    """Resolve Fortnite.GG numeric ID for a bundle or single item."""
-    if not fngg_map:
-        return None
-
+    items_map: dict[str, str],
+    bundles_map: dict[str, str],
+) -> tuple[str | None, str | None]:
+    """
+    Return (exact_fngg_id, skin_fallback_fngg_id).
+    - exact_fngg_id: direct match for this offer/bundle/item in fortnite.gg mappings.
+    - skin_fallback_fngg_id: primary skin's fngg_id (for bundles if bundle itself isn't on fortnite.gg).
+    """
     candidates: list[str] = []
 
+    def add_variants(val: Any) -> None:
+        if not isinstance(val, str) or not val.strip():
+            return
+        low = val.strip().lower()
+        candidates.append(low)
+        for prefix in ("dav2_", "da_featured_", "da_m_", "da_", "cid_"):
+            if low.startswith(prefix):
+                candidates.append(low[len(prefix):])
+        # Extract token like [VIRTUAL]1 x ... or devName tokens
+        for token in re.findall(r"[a-z0-9_]{4,}", low):
+            if token not in candidates:
+                candidates.append(token)
+
+    nda = entry.get("newDisplayAsset") or {}
+    add_variants(nda.get("id"))
+    add_variants(nda.get("cosmeticId"))
+    add_variants(entry.get("devName"))
+
+    offer_tag = entry.get("offerTag") or {}
+    add_variants(offer_tag.get("id"))
+
     if is_bundle:
-        nda = entry.get("newDisplayAsset") or {}
-        for key_field in ("id", "cosmeticId"):
-            val = nda.get(key_field)
-            if isinstance(val, str) and val.strip():
-                low = val.strip().lower()
-                candidates.append(low)
-                for prefix in ("dav2_", "da_featured_", "da_m_", "da_"):
-                    if low.startswith(prefix):
-                        candidates.append(low[len(prefix):])
-
-        # Try bundle devName or offerTag
-        offer_tag = entry.get("offerTag") or {}
-        if isinstance(offer_tag.get("id"), str):
-            candidates.append(offer_tag["id"].strip().lower())
-
         bundle_obj = entry.get("bundle") or {}
-        if isinstance(bundle_obj.get("name"), str):
-            candidates.append(bundle_obj["name"].strip().lower())
+        add_variants(bundle_obj.get("name"))
 
-    if primary_item and isinstance(primary_item.get("id"), str):
-        candidates.append(primary_item["id"].strip().lower())
+        exact_id = None
+        for cand in candidates:
+            if cand in bundles_map:
+                exact_id = bundles_map[cand]
+                break
+            if cand in items_map:
+                exact_id = items_map[cand]
+                break
 
-    for cand in candidates:
-        if cand in fngg_map:
-            return fngg_map[cand]
+        # Primary skin fallback ID
+        skin_id_raw = str(primary_item.get("id") or "").strip().lower()
+        skin_fallback = items_map.get(skin_id_raw)
+        if not skin_fallback and skin_id_raw.startswith("cid_"):
+            skin_fallback = items_map.get(skin_id_raw[4:])
+        return exact_id, skin_fallback
 
-    return None
+    # Single item: check brItems[0].id / primary_item.id first, then displayAsset variants
+    primary_id_raw = str(primary_item.get("id") or "").strip().lower()
+    single_cands = [primary_id_raw]
+    if primary_id_raw.startswith("cid_"):
+        single_cands.append(primary_id_raw[4:])
+    single_cands.extend(candidates)
+
+    for cand in single_cands:
+        if cand in items_map:
+            return items_map[cand], None
+    return None, None
 
 
 def resolve_fallback_image(entry: dict[str, Any], primary_item: dict[str, Any] | None) -> str:
-    """
-    Follow exact fallback priority:
-      bundle.image -> newDisplayAsset.renderImages -> brItems.images.icon -> brItems.images.featured
-    """
     bundle = entry.get("bundle")
     if isinstance(bundle, dict):
         b_img = bundle.get("image")
@@ -456,7 +567,6 @@ def resolve_fallback_image(entry: dict[str, Any], primary_item: dict[str, Any] |
     if isinstance(nda, dict):
         render_images = nda.get("renderImages") or []
         if isinstance(render_images, list):
-            # Prefer BR render image if productTag exists, otherwise first valid image
             preferred = None
             first_any = None
             for r_img in render_images:
@@ -478,78 +588,285 @@ def resolve_fallback_image(entry: dict[str, Any], primary_item: dict[str, Any] |
 
     if isinstance(primary_item, dict):
         images = primary_item.get("images") or {}
-        for field in ("icon", "featured", "smallIcon"):
+        for field in ("featured", "icon", "smallIcon"):
             url = images.get(field)
             if isinstance(url, str) and url.strip():
                 return url.strip()
-
     return ""
 
 
-def resolve_colors(
-    entry: dict[str, Any],
-    primary_item: dict[str, Any] | None,
-    series_key: str,
-    rarity_key: str,
-) -> dict[str, str]:
-    """Extract shader colors (color1, color2, color3) with series/rarity fallback."""
-    entry_colors = entry.get("colors") if isinstance(entry.get("colors"), dict) else {}
-    c1 = normalize_hex_color(entry_colors.get("color1"))
-    c2 = normalize_hex_color(entry_colors.get("color2"))
-    c3 = normalize_hex_color(entry_colors.get("color3"))
-
-    if not (c1 and c2):
-        series_obj = (primary_item or {}).get("series") if isinstance(primary_item, dict) else None
-        if isinstance(series_obj, dict) and isinstance(series_obj.get("colors"), list):
-            s_colors = [normalize_hex_color(c) for c in series_obj["colors"]]
-            s_colors = [c for c in s_colors if c]
-            if not c1 and len(s_colors) >= 1:
-                c1 = s_colors[0]
-            if not c2 and len(s_colors) >= 2:
-                c2 = s_colors[1]
-            if not c3 and len(s_colors) >= 3:
-                c3 = s_colors[2]
-
-    palette_key = series_key if series_key in RARITY_FALLBACK_COLORS else rarity_key
-    fb1, fb2, fb3 = RARITY_FALLBACK_COLORS.get(palette_key, RARITY_FALLBACK_COLORS["common"])
-    return {
-        "color1": c1 or fb1,
-        "color2": c2 or fb2,
-        "color3": c3 or fb3,
-    }
-
-
-def resolve_series_bg(br_items: list[dict[str, Any]]) -> str:
-    """Extract series background texture URL if available."""
+def resolve_series_bg(br_items: list[dict[str, Any]], primary_item: dict[str, Any] | None) -> str:
+    if isinstance(primary_item, dict):
+        series = primary_item.get("series")
+        if isinstance(series, dict) and isinstance(series.get("image"), str) and series["image"].strip():
+            return series["image"].strip()
     for item in br_items:
         series = item.get("series")
-        if isinstance(series, dict):
-            img = series.get("image")
-            if isinstance(img, str) and img.strip():
-                return img.strip()
+        if isinstance(series, dict) and isinstance(series.get("image"), str) and series["image"].strip():
+            return series["image"].strip()
     return ""
 
 
-def select_primary_br_item(br_items: list[dict[str, Any]]) -> tuple[dict[str, Any] | None, str | None]:
-    """
-    Pick the primary BR item from brItems following priority:
-    outfits -> emotes -> pickaxes -> gliders.
-    """
-    priority = {"outfits": 0, "emotes": 1, "pickaxes": 2, "gliders": 3}
-    best_item = None
-    best_cat = None
-    best_score = 999
+# ---------------------------------------------------------------------------
+# Local Tile Baking (Pillow) & Multi-threaded Downloading
+# ---------------------------------------------------------------------------
 
-    for item in br_items:
-        cat = classify_br_item_type(item)
-        if cat is not None:
-            score = priority[cat]
-            if score < best_score:
-                best_score = score
-                best_item = item
-                best_cat = cat
-    return best_item, best_cat
+def render_canonical_gradient(palette_key: str, width: int = TILE_WIDTH, height: int = TILE_HEIGHT) -> Image.Image:
+    """
+    Generate a smooth, canonical Fortnite radial gradient background with soft studio glow.
+    Cached per palette_key for speed.
+    """
+    if palette_key in _GRADIENT_CACHE:
+        return _GRADIENT_CACHE[palette_key].copy()
 
+    c1_hex, c2_hex, c3_hex = CANONICAL_BG_PALETTES.get(
+        palette_key, CANONICAL_BG_PALETTES["standardshop"]
+    )
+    c1 = hex_to_rgb(c1_hex)
+    c2 = hex_to_rgb(c2_hex)
+    c3 = hex_to_rgb(c3_hex)
+
+    # Render at 1/4 resolution then upscale smoothly with BICUBIC for ultra-fast smooth gradients
+    gw, gh = width // 4, height // 4
+    img = Image.new("RGB", (gw, gh))
+    pixels = img.load()
+    cx, cy = gw * 0.5, gh * 0.36
+    max_dist = math.hypot(gw * 0.62, gh * 0.68)
+
+    for y in range(gh):
+        dy = y - cy
+        for x in range(gw):
+            t = min(1.0, math.hypot(x - cx, dy) / max_dist)
+            if t < 0.55:
+                f = t / 0.55
+                r = int(c1[0] + (c2[0] - c1[0]) * f)
+                g = int(c1[1] + (c2[1] - c1[1]) * f)
+                b = int(c1[2] + (c2[2] - c1[2]) * f)
+            else:
+                f = (t - 0.55) / 0.45
+                r = int(c2[0] + (c3[0] - c2[0]) * f)
+                g = int(c2[1] + (c3[1] - c2[1]) * f)
+                b = int(c2[2] + (c3[2] - c2[2]) * f)
+            pixels[x, y] = (r, g, b)
+
+    bg = img.resize((width, height), Image.Resampling.BICUBIC)
+
+    # Soft studio top-center spotlight glow
+    glow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(glow)
+    draw.ellipse(
+        (int(width * 0.12), int(-height * 0.10), int(width * 0.88), int(height * 0.55)),
+        fill=(255, 255, 255, 34),
+    )
+    glow = glow.filter(ImageFilter.GaussianBlur(radius=48))
+    bg_rgba = bg.convert("RGBA")
+    bg_rgba.alpha_composite(glow)
+    final_bg = bg_rgba.convert("RGB")
+    _GRADIENT_CACHE[palette_key] = final_bg
+    return final_bg.copy()
+
+
+def load_image_from_bytes(raw: bytes) -> Image.Image | None:
+    try:
+        im = Image.open(io.BytesIO(raw))
+        im.load()
+        return im
+    except Exception:
+        return None
+
+
+def fit_cover(im: Image.Image, width: int, height: int) -> Image.Image:
+    """Resize and center-crop image to cover (width, height)."""
+    src_w, src_h = im.size
+    scale = max(width / src_w, height / src_h)
+    new_w, new_h = max(1, int(round(src_w * scale))), max(1, int(round(src_h * scale)))
+    resized = im.resize((new_w, new_h), Image.Resampling.LANCZOS)
+    left = (new_w - width) // 2
+    top = (new_h - height) // 2
+    return resized.crop((left, top, left + width, top + height))
+
+
+def compose_ingame_tile(
+    foreground_im: Image.Image,
+    series_key: str,
+    rarity_key: str,
+    series_textures: dict[str, Image.Image],
+) -> Image.Image:
+    """
+    Composite a transparent render (e.g. bundle.image or renderImage) over the official
+    downloaded series texture or canonical Fortnite rarity/shop dark-blue gradient.
+    """
+    palette_key = series_key if series_key in CANONICAL_BG_PALETTES else rarity_key
+    if series_key and series_key in series_textures:
+        bg = fit_cover(series_textures[series_key].convert("RGB"), TILE_WIDTH, TILE_HEIGHT).convert("RGBA")
+    else:
+        bg = render_canonical_gradient(palette_key, TILE_WIDTH, TILE_HEIGHT).convert("RGBA")
+
+    fg = foreground_im.convert("RGBA")
+    # Crop fully transparent padding around character/bundle render
+    bbox = fg.getbbox()
+    if bbox:
+        fg = fg.crop(bbox)
+
+    # Fit nicely inside tile (slight breathing room on top/sides, anchored near bottom)
+    max_w = int(TILE_WIDTH * 0.96)
+    max_h = int(TILE_HEIGHT * 0.94)
+    scale = min(max_w / fg.width, max_h / fg.height)
+    new_w = max(1, int(round(fg.width * scale)))
+    new_h = max(1, int(round(fg.height * scale)))
+    fg_resized = fg.resize((new_w, new_h), Image.Resampling.LANCZOS)
+
+    paste_x = (TILE_WIDTH - new_w) // 2
+    paste_y = max(int(TILE_HEIGHT * 0.04), TILE_HEIGHT - new_h - int(TILE_HEIGHT * 0.02))
+
+    bg.alpha_composite(fg_resized, (paste_x, paste_y))
+    return bg.convert("RGB")
+
+
+def download_series_textures(items: list[dict[str, Any]]) -> dict[str, Image.Image]:
+    """Download all unique official series['image'] textures locally into web/tiles/series_<key>.png."""
+    unique_urls: dict[str, str] = {}
+    for item in items:
+        sk = item.get("series_key") or ""
+        sbg = item.get("series_bg") or ""
+        if sk and sbg and sk not in unique_urls:
+            unique_urls[sk] = sbg
+
+    textures: dict[str, Image.Image] = {}
+    if not unique_urls:
+        return textures
+
+    def _fetch_one(sk: str, url: str) -> tuple[str, Image.Image | None]:
+        raw = http_get_bytes(url, use_cffi=False)
+        if not raw:
+            return sk, None
+        im = load_image_from_bytes(raw)
+        if im is None:
+            return sk, None
+        out_path = TILES_DIR / f"series_{re.sub(r'[^a-z0-9_]+', '_', sk)}.png"
+        try:
+            im.save(out_path, format="PNG")
+        except Exception:
+            pass
+        return sk, im
+
+    with ThreadPoolExecutor(max_workers=min(8, len(unique_urls))) as pool:
+        futures = [pool.submit(_fetch_one, sk, url) for sk, url in unique_urls.items()]
+        for fut in as_completed(futures):
+            sk, im = fut.result()
+            if im is not None:
+                textures[sk] = im
+
+    log.info("Downloaded %d/%d official series textures into %s", len(textures), len(unique_urls), TILES_DIR)
+    return textures
+
+
+def bake_single_item_tile(
+    item: dict[str, Any],
+    series_textures: dict[str, Image.Image],
+) -> tuple[str, str]:
+    """
+    Ensure a 100% valid local JPEG tile exists at web/tiles/{safe_id}.jpg:
+    1. Try downloading exact fortnite.gg bg.jpg via curl_cffi (chrome124).
+    2. For bundles without an exact fortnite.gg bg.jpg: composite transparent bundle.image / renderImage
+       over the official series texture or canonical Fortnite dark-blue/rarity gradient via Pillow.
+    3. If bundle.image unavailable, try primary skin's fortnite.gg bg.jpg.
+    4. Final fallback: composite fallback_img onto canonical gradient via Pillow (or pure canonical gradient).
+    Returns (item_id, relative_tile_url).
+    """
+    safe_id = make_safe_filename(item["id"])
+    tile_path = TILES_DIR / f"{safe_id}.jpg"
+    rel_url = f"tiles/{safe_id}.jpg"
+
+    exact_fngg_id = item.get("fngg_id")
+    skin_fallback_fngg_id = item.get("_skin_fngg_id")
+    fallback_img_url = item.get("fallback_img") or ""
+    is_bundle = bool(item.get("is_bundle"))
+    series_key = item.get("series_key") or ""
+    rarity_key = item.get("rarity_key") or "standardshop"
+
+    # Step 1: Exact fortnite.gg bg.jpg
+    if exact_fngg_id:
+        bg_url = FORTNITE_GG_IMG_TEMPLATE.format(fngg_id=exact_fngg_id)
+        raw = http_get_bytes(bg_url, use_cffi=True)
+        if raw:
+            im = load_image_from_bytes(raw)
+            if im is not None:
+                im.convert("RGB").save(tile_path, format="JPEG", quality=90, optimize=True)
+                return item["id"], rel_url
+
+    # Step 2: For bundles without exact bg.jpg, prefer compositing group bundle.image/renderImage via Pillow
+    if is_bundle and fallback_img_url:
+        raw_fg = http_get_bytes(fallback_img_url, use_cffi=False)
+        if raw_fg:
+            fg_im = load_image_from_bytes(raw_fg)
+            if fg_im is not None:
+                baked = compose_ingame_tile(fg_im, series_key, rarity_key, series_textures)
+                baked.save(tile_path, format="JPEG", quality=90, optimize=True)
+                return item["id"], rel_url
+
+    # Step 3: Bundle fallback to main skin's fortnite.gg bg.jpg
+    if is_bundle and skin_fallback_fngg_id:
+        bg_url = FORTNITE_GG_IMG_TEMPLATE.format(fngg_id=skin_fallback_fngg_id)
+        raw = http_get_bytes(bg_url, use_cffi=True)
+        if raw:
+            im = load_image_from_bytes(raw)
+            if im is not None:
+                im.convert("RGB").save(tile_path, format="JPEG", quality=90, optimize=True)
+                return item["id"], rel_url
+
+    # Step 4: Single item (or remaining bundle) Pillow composite from fallback_img
+    if fallback_img_url:
+        raw_fg = http_get_bytes(fallback_img_url, use_cffi=False)
+        if raw_fg:
+            fg_im = load_image_from_bytes(raw_fg)
+            if fg_im is not None:
+                baked = compose_ingame_tile(fg_im, series_key, rarity_key, series_textures)
+                baked.save(tile_path, format="JPEG", quality=90, optimize=True)
+                return item["id"], rel_url
+
+    # Step 5: Emergency canonical background tile so no broken image ever appears
+    palette_key = series_key if series_key in CANONICAL_BG_PALETTES else rarity_key
+    bg = render_canonical_gradient(palette_key, TILE_WIDTH, TILE_HEIGHT)
+    bg.save(tile_path, format="JPEG", quality=88, optimize=True)
+    return item["id"], rel_url
+
+
+def materialize_all_tiles(all_items: list[dict[str, Any]]) -> None:
+    """Clean web/tiles/, download series textures, and bake/download all item tiles in parallel."""
+    if TILES_DIR.exists():
+        shutil.rmtree(TILES_DIR)
+    TILES_DIR.mkdir(parents=True, exist_ok=True)
+
+    series_textures = download_series_textures(all_items)
+
+    # Deduplicate by item['id'] just in case
+    unique_items = {item["id"]: item for item in all_items}
+    tile_map: dict[str, str] = {}
+
+    log.info("Downloading & baking %d tiles into %s (workers=%d)...", len(unique_items), TILES_DIR, DOWNLOAD_WORKERS)
+    with ThreadPoolExecutor(max_workers=DOWNLOAD_WORKERS) as pool:
+        futures = [
+            pool.submit(bake_single_item_tile, item, series_textures)
+            for item in unique_items.values()
+        ]
+        for fut in as_completed(futures):
+            try:
+                item_id, rel_url = fut.result()
+                tile_map[item_id] = rel_url
+            except Exception as exc:
+                log.warning("Tile generation failed for an item: %s", exc)
+
+    for item in all_items:
+        item["tile_url"] = tile_map.get(item["id"], "")
+        item.pop("_skin_fngg_id", None)
+
+    log.info("Materialized %d local tiles in %s", len(tile_map), TILES_DIR)
+
+
+# ---------------------------------------------------------------------------
+# History & Badge Analytics
+# ---------------------------------------------------------------------------
 
 def compute_history_stats(
     entry: dict[str, Any],
@@ -559,12 +876,7 @@ def compute_history_stats(
     is_new: bool,
     days_in_row: int,
 ) -> dict[str, Any]:
-    """
-    Compute first_release, days_absent, badge_type, badge_text, and badge_full
-    from brItems[].shopHistory + entry.inDate + history.json streak.
-    """
     all_dates: set[date] = set()
-    # Prefer primary item's shopHistory; fall back to union of allowed items' shopHistory
     source_items = [primary_item] if primary_item else br_items
     for item in source_items:
         if not isinstance(item, dict):
@@ -589,15 +901,12 @@ def compute_history_stats(
     sorted_dates = sorted(all_dates)
     past_before_today = [d for d in sorted_dates if d < shop_date_obj]
 
-    # Estimate streak start date so we can find the true previous appearance before the current streak
     streak_cutoff = shop_date_obj
     if not is_new and days_in_row > 1:
-        # Walk backwards through consecutive days in sorted_dates if present
         streak_cutoff = shop_date_obj - timedelta(days=days_in_row - 1)
 
     past_before_streak = [d for d in sorted_dates if d < streak_cutoff]
 
-    # Determine first release date
     if sorted_dates:
         first_release = sorted_dates[0].isoformat()
     elif in_date_obj:
@@ -605,7 +914,6 @@ def compute_history_stats(
     else:
         first_release = shop_date_obj.isoformat()
 
-    # Determine if item is debuting for the very first time in Fortnite history
     is_debut = False
     if len(sorted_dates) <= 1 and not past_before_today:
         if in_date_obj is None or in_date_obj >= shop_date_obj:
@@ -613,7 +921,6 @@ def compute_history_stats(
         elif not sorted_dates:
             is_debut = in_date_obj == shop_date_obj
 
-    # Compute days absent before current appearance / streak
     days_absent = 0
     last_seen_before = None
     if past_before_streak:
@@ -623,7 +930,6 @@ def compute_history_stats(
         last_seen_before = past_before_today[-1]
         days_absent = max(0, (shop_date_obj - last_seen_before).days)
 
-    # Determine badge according to strict rules
     if is_debut:
         badge_type = "debut"
         badge_text = "★ ДЕБЮТ"
@@ -675,7 +981,6 @@ def save_history(history: dict[str, Any]) -> None:
 
 
 def build_en_lookup(en_payload: dict[str, Any] | None) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
-    """Index English shop response by offerId and by brItem.id for bilingual search & modal."""
     by_offer: dict[str, dict[str, Any]] = {}
     by_item_id: dict[str, dict[str, Any]] = {}
     if not isinstance(en_payload, dict):
@@ -694,13 +999,12 @@ def build_en_lookup(en_payload: dict[str, Any] | None) -> tuple[dict[str, dict[s
 
 
 # ---------------------------------------------------------------------------
-# Main Shop Processing Pipeline
+# Main Shop Build Pipeline
 # ---------------------------------------------------------------------------
 
 def build_shop_data(poll_utc_today: bool = True) -> dict[str, Any]:
     ru_payload = fetch_fortnite_shop(language="ru", poll_utc_today=poll_utc_today)
 
-    # Best-effort English fetch for bilingual search & original descriptions
     en_payload = None
     try:
         en_payload = fetch_fortnite_shop(language="en", poll_utc_today=False)
@@ -708,7 +1012,7 @@ def build_shop_data(poll_utc_today: bool = True) -> dict[str, Any]:
         log.warning("Optional EN shop fetch skipped: %s", exc)
 
     en_by_offer, en_by_item_id = build_en_lookup(en_payload)
-    fngg_map = fetch_fngg_items_map()
+    items_map, bundles_map = fetch_fngg_mappings()
 
     shop_data_raw = ru_payload.get("data") or {}
     shop_date_iso = str(shop_data_raw.get("date") or datetime.now(timezone.utc).isoformat())
@@ -718,7 +1022,6 @@ def build_shop_data(poll_utc_today: bool = True) -> dict[str, Any]:
     entries = shop_data_raw.get("entries") or []
     log.info("Raw shop entries received: %d (date: %s)", len(entries), shop_date_str)
 
-    # History comparison (idempotent on same-day re-runs)
     history = load_history()
     same_day_rerun = history.get("last_date") == shop_date_str
     baseline_items: dict[str, Any] = (
@@ -735,19 +1038,14 @@ def build_shop_data(poll_utc_today: bool = True) -> dict[str, Any]:
         if not isinstance(entry, dict):
             continue
 
-        # Filter out Jam Tracks, Vehicles, Festival Instruments, LEGO Kits without BR items
         br_items = entry.get("brItems")
         if not isinstance(br_items, list) or not br_items:
             continue
 
         is_bundle = isinstance(entry.get("bundle"), dict) and entry.get("bundle") is not None
-        primary_item, primary_cat = select_primary_br_item(br_items)
-
-        # Reject entries that have no allowed BR item (outfit / emote / pickaxe / glider)
-        if primary_item is None or primary_cat is None:
+        primary_item, category = select_primary_br_item(br_items, is_bundle=is_bundle)
+        if primary_item is None or category is None:
             continue
-
-        category = "bundles" if is_bundle else primary_cat
 
         offer_id = str(entry.get("offerId") or "").strip()
         final_price = int(entry.get("finalPrice") or 0)
@@ -756,11 +1054,7 @@ def build_shop_data(poll_utc_today: bool = True) -> dict[str, Any]:
         bundle_obj = entry.get("bundle") if is_bundle else None
         if is_bundle:
             name = str(bundle_obj.get("name") or primary_item.get("name") or "").strip()
-            description = str(
-                bundle_obj.get("info")
-                or primary_item.get("description")
-                or ""
-            ).strip()
+            description = str(bundle_obj.get("info") or primary_item.get("description") or "").strip()
         else:
             name = str(primary_item.get("name") or "").strip()
             description = str(primary_item.get("description") or "").strip()
@@ -768,7 +1062,6 @@ def build_shop_data(poll_utc_today: bool = True) -> dict[str, Any]:
         if not name:
             continue
 
-        # Strict deduplication by offerId and (name, price, category)
         dedup_tuple = (name.lower(), final_price, category)
         if (offer_id and offer_id in seen_offer_ids) or dedup_tuple in seen_name_price_cat:
             continue
@@ -789,27 +1082,29 @@ def build_shop_data(poll_utc_today: bool = True) -> dict[str, Any]:
             name_en = ""
             desc_en = ""
 
-        # Series & Rarity
+        # Series, Rarity & Unified group_rank (computed from highest-priority item in bundle/offer)
         series_obj = primary_item.get("series") if isinstance(primary_item.get("series"), dict) else None
         rarity_obj = primary_item.get("rarity") if isinstance(primary_item.get("rarity"), dict) else None
         series_key = get_series_key(primary_item)
         rarity_key = get_rarity_key(primary_item)
+        group_rank = compute_group_rank(series_key, rarity_key)
+
         series_name = str(series_obj.get("value") or "").strip() if series_obj else ""
         rarity_name = str(rarity_obj.get("value") or "").strip() if rarity_obj else ""
+        if not series_name and rarity_key == "standardshop":
+            rarity_name = "Стандартная"
 
         set_obj = primary_item.get("set") if isinstance(primary_item.get("set"), dict) else None
         set_name = str(set_obj.get("value") or set_obj.get("text") or "").strip() if set_obj else ""
         en_set_obj = en_primary.get("set") if isinstance(en_primary, dict) and isinstance(en_primary.get("set"), dict) else None
         set_name_en = str(en_set_obj.get("value") or "").strip() if en_set_obj else ""
 
-        # Stable tracking key for history.json
         if is_bundle:
             nda_id = str((entry.get("newDisplayAsset") or {}).get("id") or "").strip().lower()
             track_key = f"bundle:{nda_id}" if nda_id else f"bundle:{name.lower()}"
         else:
             track_key = f"item:{str(primary_item.get('id') or name).strip().lower()}"
 
-        # Check history streak
         prev_record = baseline_items.get(track_key)
         if prev_record is not None:
             is_new = False
@@ -818,14 +1113,11 @@ def build_shop_data(poll_utc_today: bool = True) -> dict[str, Any]:
             is_new = True
             days_in_row = 1
 
-        # On the very first run when history.json is empty, still check inDate vs shop_date
-        # so items already sitting in the shop for days are not all marked as brand-new if inDate < shop_date
         if is_first_ever_history:
             in_dt = parse_iso_date(entry.get("inDate"))
             if in_dt and in_dt < shop_date_obj:
-                delta = (shop_date_obj - in_dt).days
                 is_new = False
-                days_in_row = delta + 1
+                days_in_row = (shop_date_obj - in_dt).days + 1
 
         new_history_items[track_key] = {
             "name": name,
@@ -834,18 +1126,17 @@ def build_shop_data(poll_utc_today: bool = True) -> dict[str, Any]:
             "is_new": is_new,
         }
 
-        # Images & shader colors
-        fngg_id = resolve_fngg_id(entry, primary_item, is_bundle, fngg_map)
-        fallback_img = resolve_fallback_image(entry, primary_item)
-        img_url = (
-            FORTNITE_GG_IMG_TEMPLATE.format(fngg_id=fngg_id)
-            if fngg_id is not None
-            else fallback_img
+        exact_fngg_id, skin_fallback_fngg_id = resolve_fngg_ids(
+            entry=entry,
+            primary_item=primary_item,
+            is_bundle=is_bundle,
+            items_map=items_map,
+            bundles_map=bundles_map,
         )
-        series_bg = resolve_series_bg(br_items)
-        colors = resolve_colors(entry, primary_item, series_key, rarity_key)
+        fallback_img = resolve_fallback_image(entry, primary_item)
+        series_bg = resolve_series_bg(br_items, primary_item)
+        colors = get_canonical_colors(series_key, rarity_key)
 
-        # History & badge analytics
         hist_stats = compute_history_stats(
             entry=entry,
             primary_item=primary_item,
@@ -855,7 +1146,6 @@ def build_shop_data(poll_utc_today: bool = True) -> dict[str, Any]:
             days_in_row=days_in_row,
         )
 
-        # Items inside (for bundles and multi-item offers like Outfit + Back Bling)
         items_inside: list[dict[str, Any]] = []
         if is_bundle or len(br_items) > 1:
             for sub in br_items:
@@ -883,7 +1173,7 @@ def build_shop_data(poll_utc_today: bool = True) -> dict[str, Any]:
                     "icon": str(sub_icon).strip(),
                 })
 
-        item_record: dict[str, Any] = {
+        categorized[category].append({
             "id": track_key,
             "offer_id": offer_id,
             "name": name,
@@ -901,10 +1191,11 @@ def build_shop_data(poll_utc_today: bool = True) -> dict[str, Any]:
             "rarity_name": rarity_name,
             "set_name": set_name,
             "set_name_en": set_name_en,
-            "series_rank": get_series_rank(series_key),
-            "rarity_rank": get_rarity_rank(rarity_key),
-            "fngg_id": fngg_id,
-            "img": img_url,
+            "group_rank": group_rank,
+            "sort_index": 0,
+            "fngg_id": exact_fngg_id,
+            "_skin_fngg_id": skin_fallback_fngg_id,
+            "tile_url": "",
             "fallback_img": fallback_img,
             "series_bg": series_bg,
             "colors": colors,
@@ -918,21 +1209,26 @@ def build_shop_data(poll_utc_today: bool = True) -> dict[str, Any]:
             "badge_text": hist_stats["badge_text"],
             "badge_full": hist_stats["badge_full"],
             "items_inside": items_inside,
-        }
-        categorized[category].append(item_record)
+        })
 
-    # Strict sorting inside EACH category: (series_rank, rarity_rank, -finalPrice, name)
+    # Strict unified sorting in EVERY category: (group_rank, -finalPrice, name_ru)
+    all_items: list[dict[str, Any]] = []
     for cat in CATEGORY_ORDER:
         categorized[cat].sort(
             key=lambda x: (
-                x["series_rank"],
-                x["rarity_rank"],
+                x["group_rank"],
                 -x["price"],
                 x["name"].lower(),
             )
         )
+        for idx, item in enumerate(categorized[cat]):
+            item["sort_index"] = idx
+            all_items.append(item)
 
-    # Virtual 6th list: new_today strictly ordered by category then rarity/price
+    # Download & bake 100% local tiles into web/tiles/
+    materialize_all_tiles(all_items)
+
+    # Virtual 6th list: new_today strictly preserving category order and sort_index
     new_today: list[dict[str, Any]] = []
     for cat in CATEGORY_ORDER:
         for item in categorized[cat]:
@@ -961,7 +1257,6 @@ def build_shop_data(poll_utc_today: bool = True) -> dict[str, Any]:
         "new_today": new_today,
     }
 
-    # Write web/shop_data.json
     WEB_DIR.mkdir(parents=True, exist_ok=True)
     with SHOP_DATA_PATH.open("w", encoding="utf-8") as f:
         json.dump(output_data, f, ensure_ascii=False, separators=(",", ":"))
@@ -977,7 +1272,6 @@ def build_shop_data(poll_utc_today: bool = True) -> dict[str, Any]:
         counts["gliders"],
     )
 
-    # Update history.json
     if same_day_rerun:
         updated_history = {
             "last_date": shop_date_str,
@@ -1001,11 +1295,6 @@ def build_shop_data(poll_utc_today: bool = True) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 def pick_top_highlights(shop_data: dict[str, Any], limit: int = 5) -> list[dict[str, Any]]:
-    """
-    Pick Top-5 hottest new items / rare returns of the day.
-    Priority: debut -> vaulted (highest days_absent) -> highest series/rarity & price.
-    Falls back to all items if there are no new items today.
-    """
     pool = shop_data.get("new_today") or []
     if not pool:
         pool = [
@@ -1014,26 +1303,17 @@ def pick_top_highlights(shop_data: dict[str, Any], limit: int = 5) -> list[dict[
             for item in (shop_data.get("categories") or {}).get(cat, [])
         ]
 
-    def highlight_key(item: dict[str, Any]) -> tuple[int, int, int, int, int]:
+    def highlight_key(item: dict[str, Any]) -> tuple[int, int, int, int]:
         btype = item.get("badge_type", "")
-        if btype == "debut":
-            tier = 0
-        elif btype == "vaulted":
-            tier = 1
-        elif btype == "new":
-            tier = 2
-        else:
-            tier = 3
+        tier = {"debut": 0, "vaulted": 1, "new": 2}.get(btype, 3)
         return (
             tier,
             -int(item.get("days_absent") or 0),
-            int(item.get("series_rank", 100)),
-            int(item.get("rarity_rank", 5)),
+            int(item.get("group_rank", 16)),
             -int(item.get("price") or 0),
         )
 
-    ranked = sorted(pool, key=highlight_key)
-    return ranked[:limit]
+    return sorted(pool, key=highlight_key)[:limit]
 
 
 def build_telegram_message(shop_data: dict[str, Any]) -> str:
@@ -1051,7 +1331,6 @@ def build_telegram_message(shop_data: dict[str, Any]) -> str:
     ]
 
     if new_total > 0:
-        breakdown_parts = []
         icons = {
             "bundles": "📦 Наборы",
             "outfits": "👕 Скины",
@@ -1059,12 +1338,9 @@ def build_telegram_message(shop_data: dict[str, Any]) -> str:
             "pickaxes": "⛏ Кирки",
             "gliders": "🪂 Дельтапланы",
         }
-        for cat in CATEGORY_ORDER:
-            c = new_counts.get(cat, 0)
-            if c > 0:
-                breakdown_parts.append(f"{icons[cat]}: <b>{c}</b>")
-        if breakdown_parts:
-            lines.append("└ " + " · ".join(breakdown_parts))
+        parts = [f"{icons[c]}: <b>{new_counts.get(c, 0)}</b>" for c in CATEGORY_ORDER if new_counts.get(c, 0) > 0]
+        if parts:
+            lines.append("└ " + " · ".join(parts))
 
     highlights = pick_top_highlights(shop_data, limit=5)
     if highlights:
@@ -1075,7 +1351,6 @@ def build_telegram_message(shop_data: dict[str, Any]) -> str:
             price = format_price_ru(int(item.get("price") or 0))
             btype = item.get("badge_type", "")
             days_absent = int(item.get("days_absent") or 0)
-
             if btype == "debut":
                 tag = "★ ДЕБЮТ"
             elif btype == "vaulted":
@@ -1084,7 +1359,6 @@ def build_telegram_message(shop_data: dict[str, Any]) -> str:
                 tag = f"НОВИНКА ({days_absent} дн.)" if days_absent > 0 else "НОВИНКА"
             else:
                 tag = item.get("badge_text", "")
-
             lines.append(f"• <b>{name}</b> ({price} V) — {html.escape(tag)}")
 
     lines.append("")
@@ -1093,25 +1367,17 @@ def build_telegram_message(shop_data: dict[str, Any]) -> str:
 
 
 def build_inline_keyboard(shop_date: str, chat_id: str) -> dict[str, Any] | None:
-    """
-    Build InlineKeyboardMarkup supporting two modes:
-    1) TG_APP_LINK (Direct Link Mini App, e.g. https://t.me/my_bot/shop) -> works natively inside channels!
-    2) WEBAPP_URL (GitHub Pages URL):
-       - For channels/groups (chat_id starts with '-100', '-', or '@') -> regular 'url' button (prevents BUTTON_TYPE_INVALID)
-       - For private chats -> native 'web_app' button
-    """
     tg_app_link = os.getenv("TG_APP_LINK", "").strip()
     webapp_url = os.getenv("WEBAPP_URL", "").strip()
 
     if tg_app_link:
-        separator = "&" if "?" in tg_app_link else "?"
-        url = f"{tg_app_link.rstrip('/')}{separator}startapp={shop_date}"
-        button = {"text": "🛒 Открыть магазин", "url": url}
-        return {"inline_keyboard": [[button]]}
+        sep = "&" if "?" in tg_app_link else "?"
+        url = f"{tg_app_link.rstrip('/')}{sep}startapp={shop_date}"
+        return {"inline_keyboard": [[{"text": "🛒 Открыть магазин", "url": url}]]}
 
     if webapp_url:
-        separator = "&" if "?" in webapp_url else "?"
-        url = f"{webapp_url}{separator}v={shop_date}"
+        sep = "&" if "?" in webapp_url else "?"
+        url = f"{webapp_url}{sep}v={shop_date}"
         chat_str = str(chat_id).strip()
         is_channel_or_group = chat_str.startswith("-100") or chat_str.startswith("-") or chat_str.startswith("@")
         if is_channel_or_group:
@@ -1126,9 +1392,8 @@ def build_inline_keyboard(shop_date: str, chat_id: str) -> dict[str, Any] | None
 def send_telegram_notification(shop_data: dict[str, Any] | None = None) -> None:
     token = os.getenv("TG_BOT_TOKEN", "").strip()
     chat_id = os.getenv("TG_CHAT_ID", "").strip()
-
     if not token or not chat_id:
-        raise RuntimeError("TG_BOT_TOKEN and TG_CHAT_ID environment variables are required for notification.")
+        raise RuntimeError("TG_BOT_TOKEN and TG_CHAT_ID environment variables are required.")
 
     if shop_data is None:
         if not SHOP_DATA_PATH.exists():
@@ -1137,15 +1402,13 @@ def send_telegram_notification(shop_data: dict[str, Any] | None = None) -> None:
             shop_data = json.load(f)
 
     shop_date = str(shop_data.get("date") or datetime.now(timezone.utc).strftime("%Y-%m-%d"))
-    text = build_telegram_message(shop_data)
-    reply_markup = build_inline_keyboard(shop_date, chat_id)
-
     payload: dict[str, Any] = {
         "chat_id": chat_id,
-        "text": text,
+        "text": build_telegram_message(shop_data),
         "parse_mode": "HTML",
         "disable_web_page_preview": True,
     }
+    reply_markup = build_inline_keyboard(shop_date, chat_id)
     if reply_markup:
         payload["reply_markup"] = reply_markup
 
@@ -1159,7 +1422,7 @@ def send_telegram_notification(shop_data: dict[str, Any] | None = None) -> None:
     if not resp.ok or not result.get("ok"):
         raise RuntimeError(f"Telegram API error ({resp.status_code}): {result}")
 
-    log.info("Telegram notification sent successfully to %s (message_id=%s).", chat_id, result["result"]["message_id"])
+    log.info("Telegram notification sent to %s (message_id=%s).", chat_id, result["result"]["message_id"])
 
 
 # ---------------------------------------------------------------------------
@@ -1169,9 +1432,9 @@ def send_telegram_notification(shop_data: dict[str, Any] | None = None) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Fortnite Shop TMA builder & Telegram notifier")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--build-only", action="store_true", help="Only fetch shop data and update JSON files")
-    mode.add_argument("--notify-only", action="store_true", help="Only send Telegram notification from existing shop_data.json")
-    parser.add_argument("--no-poll", action="store_true", help="Disable UTC date polling (use immediately returned shop)")
+    mode.add_argument("--build-only", action="store_true", help="Build web/shop_data.json, web/tiles/ and history.json")
+    mode.add_argument("--notify-only", action="store_true", help="Send Telegram notification from existing shop_data.json")
+    parser.add_argument("--no-poll", action="store_true", help="Disable UTC date polling")
     args = parser.parse_args()
 
     try:

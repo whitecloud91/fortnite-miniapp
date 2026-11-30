@@ -9,7 +9,6 @@
   --text-muted: #9AA3B8;
   --accent-gold: #FFD000;
   --accent-cyan: #00E5FF;
-  --accent-purple: #B967FF;
   --accent-blue: #2F8CFF;
   --font-display: 'Russo One', 'Sofia Sans Extra Condensed', sans-serif;
   --font-condensed: 'Sofia Sans Extra Condensed', 'Russo One', sans-serif;
@@ -244,7 +243,7 @@ body {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(11, 13, 20, 0.92);
+  background: rgba(11, 13, 20, 0.94);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
@@ -332,7 +331,54 @@ body {
   }
 }
 
-/* Section Headers (used in "All" view) */
+/* Sort Switcher Bar */
+.sort-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 2px 10px;
+}
+
+.sort-bar-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.sort-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+}
+
+.sort-pill {
+  height: 28px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sort-pill.active {
+  background: rgba(47, 140, 255, 0.22);
+  color: #FFFFFF;
+}
+
+/* Section Headers (used in "New Today" and "All" views) */
 .section-block {
   margin-bottom: 18px;
 }
@@ -349,7 +395,7 @@ body {
 .section-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: 14px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #FFFFFF;
@@ -440,19 +486,19 @@ body.grid-2x .shop-grid {
   width: 100%;
   min-height: 0;
   overflow: hidden;
-  background: #101420;
+  background: radial-gradient(circle at 50% 35%, #1B6AC9 0%, #12468A 58%, #0A234A 100%);
 }
 
-/* Fallback CSS shader layer (shown when bg.jpg fails or is unavailable) */
+/* Emergency fallback shader layer (canonical Fortnite dark-blue / rarity colors) */
 .tile-shader {
   position: absolute;
   inset: 0;
   opacity: 0;
   background: radial-gradient(
     circle at 50% 35%,
-    var(--c1, #2E8CE6) 0%,
-    var(--c2, #164E94) 58%,
-    var(--c3, #0A2247) 100%
+    var(--c1, #1B6AC9) 0%,
+    var(--c2, #12468A) 58%,
+    var(--c3, #0A234A) 100%
   );
 }
 
@@ -461,8 +507,7 @@ body.grid-2x .shop-grid {
   inset: 0;
   background-size: cover;
   background-position: center;
-  opacity: 0.45;
-  mix-blend-mode: screen;
+  opacity: 0.9;
 }
 
 .item-card.is-fallback .tile-shader {
@@ -486,21 +531,25 @@ body.grid-2x .shop-grid {
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
 }
 
-/* Bundle badge in top-right if bundle */
+/* Clean dark-graphite bundle count pill (never green!) */
 .bundle-chip {
   position: absolute;
   top: 4px;
   right: 4px;
   z-index: 3;
-  padding: 1px 5px;
+  padding: 2px 5px;
   border-radius: 3px;
-  background: rgba(9, 10, 14, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: #E2E8F0;
+  background: rgba(10, 12, 18, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #FFFFFF;
+  font-family: var(--font-ui);
   font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
   text-transform: uppercase;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 /* Angled Fortnite Title Plate */
@@ -510,7 +559,7 @@ body.grid-2x .shop-grid {
   right: -2px;
   bottom: 0;
   z-index: 2;
-  padding: 12px 5px 4px;
+  padding: 14px 4px 4px;
   background: linear-gradient(
     180deg,
     rgba(9, 10, 14, 0) 0%,
@@ -523,16 +572,17 @@ body.grid-2x .shop-grid {
 
 .tile-name {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
   font-family: var(--font-condensed);
   font-style: italic;
   font-weight: 900;
-  font-size: 13px;
-  line-height: 1.05;
-  letter-spacing: 0.02em;
+  font-size: clamp(10.5px, 2.9vw, 13.5px);
+  line-height: 1.03;
+  letter-spacing: 0.015em;
   text-transform: uppercase;
+  word-break: break-word;
   color: #FFFFFF;
   text-shadow:
     -1px -1px 0 #000,
@@ -543,12 +593,12 @@ body.grid-2x .shop-grid {
 }
 
 body.grid-2x .tile-name {
-  font-size: 16px;
+  font-size: clamp(13px, 3.6vw, 16px);
 }
 
 @media (min-width: 640px) {
   .tile-name {
-    font-size: 15px;
+    font-size: clamp(12.5px, 1.3vw, 15px);
   }
 }
 
@@ -816,9 +866,9 @@ body.grid-2x .tile-price {
   inset: 0;
   background: radial-gradient(
     circle at 50% 40%,
-    var(--c1, #2E8CE6) 0%,
-    var(--c2, #164E94) 55%,
-    var(--c3, #0A2247) 100%
+    var(--c1, #1B6AC9) 0%,
+    var(--c2, #12468A) 55%,
+    var(--c3, #0A234A) 100%
   );
 }
 

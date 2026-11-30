@@ -65,13 +65,24 @@
 
     <!-- Sticky Category Navigation -->
     <nav id="tabs-bar" class="tabs-bar" aria-label="Категории магазина">
-      <div id="tabs-scroll" class="tabs-scroll" role="tablist">
-        <!-- Populated dynamically by app.js -->
-      </div>
+      <div id="tabs-scroll" class="tabs-scroll" role="tablist"></div>
     </nav>
 
     <!-- Main Content -->
     <main id="main-content" class="main-content">
+      <!-- Sort Switcher Bar -->
+      <div id="sort-bar" class="sort-bar hidden" role="group" aria-label="Сортировка">
+        <span class="sort-bar-label">Сортировка:</span>
+        <div class="sort-pills">
+          <button id="sort-rarity-btn" class="sort-pill active" type="button" data-sort="rarity_price">
+            По редкости и цене ↓
+          </button>
+          <button id="sort-price-btn" class="sort-pill" type="button" data-sort="price_only">
+            Чисто по цене ↓
+          </button>
+        </div>
+      </div>
+
       <div id="loading-state" class="state-box">
         <div class="spinner"></div>
         <p>Загружаем актуальный магазин...</p>
