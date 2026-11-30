@@ -1,0 +1,10 @@
+# Generated local tile cache (uploaded directly to GitHub Pages artifact, never committed)
+web/tiles/
+
+# Python cache & local environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.DS_Store
