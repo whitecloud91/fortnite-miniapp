@@ -40,18 +40,18 @@ jobs:
           FORTNITE_API_KEY: ${{ secrets.FORTNITE_API_KEY }}
         run: python update_shop.py --build-only
 
-      - name: Commit and push history.json, web/shop_data.json and compact web/archive/
+      - name: Commit and push history.json, prices_db.json, web/shop_data.json and web/archive/
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add history.json web/shop_data.json
+          git add history.json prices_db.json web/shop_data.json
           if [ -d "web/archive" ]; then
             git add web/archive/
           fi
           if git diff --staged --quiet; then
             echo "No changes to commit."
           else
-            git commit -m "chore(shop): update daily shop, history and archive [skip ci]"
+            git commit -m "chore(shop): update daily shop, prices_db, history and archive [skip ci]"
             git pull --rebase origin "${{ github.ref_name }}"
             git push origin "HEAD:${{ github.ref_name }}"
           fi
