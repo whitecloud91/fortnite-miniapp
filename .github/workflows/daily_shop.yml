@@ -39,12 +39,12 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Build shop_data.json and update history.json
+      - name: Build shop_data.json, local web/tiles/ and update history.json
         env:
           FORTNITE_API_KEY: ${{ secrets.FORTNITE_API_KEY }}
         run: python update_shop.py --build-only
 
-      - name: Commit and push updated history.json and web/shop_data.json
+      - name: Commit and push updated history.json and web/shop_data.json (excluding web/tiles/)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -60,7 +60,7 @@ jobs:
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload web/ artifact for GitHub Pages
+      - name: Upload web/ (including baked web/tiles/) for GitHub Pages
         uses: actions/upload-pages-artifact@v3
         with:
           path: 'web'
