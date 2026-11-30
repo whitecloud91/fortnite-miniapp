@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0B0D14">
+  <title>Магазин Fortnite</title>
+
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Russo+One&family=Sofia+Sans+Extra+Condensed:ital,wght@0,700;0,800;1,800;1,900&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- Top Header -->
+    <header class="header">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-title-row">
+            <h1 class="brand-title">МАГАЗИН FORTNITE</h1>
+            <span id="total-badge" class="total-badge">0</span>
+          </div>
+          <p id="shop-date" class="shop-date">Загрузка данных...</p>
+        </div>
+
+        <button id="grid-toggle-btn" class="grid-toggle-btn" type="button" aria-label="Размер сетки" title="Переключить плотность сетки">
+          <span class="grid-toggle-label">3×</span>
+        </button>
+      </div>
+
+      <!-- Search + Only New Toggle -->
+      <div class="controls-row">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="M20 20L16.65 16.65" stroke-linecap="round"></path>
+          </svg>
+          <input
+            id="search-input"
+            class="search-input"
+            type="search"
+            inputmode="search"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Поиск скина, серии..."
+            aria-label="Поиск по магазину"
+          >
+          <button id="search-clear" class="search-clear hidden" type="button" aria-label="Очистить поиск">✕</button>
+        </div>
+
+        <label class="new-toggle" title="Показать только сегодняшние новинки">
+          <input id="only-new-checkbox" type="checkbox">
+          <span class="new-toggle-pill">
+            <span class="new-toggle-dot"></span>
+            <span>Новинки</span>
+          </span>
+        </label>
+      </div>
+    </header>
+
+    <!-- Sticky Category Navigation -->
+    <nav id="tabs-bar" class="tabs-bar" aria-label="Категории магазина">
+      <div id="tabs-scroll" class="tabs-scroll" role="tablist">
+        <!-- Populated dynamically by app.js -->
+      </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main id="main-content" class="main-content">
+      <div id="loading-state" class="state-box">
+        <div class="spinner"></div>
+        <p>Загружаем актуальный магазин...</p>
+      </div>
+
+      <div id="error-state" class="state-box hidden">
+        <p class="state-title">Не удалось загрузить магазин</p>
+        <p id="error-message" class="state-sub"></p>
+        <button id="retry-btn" class="retry-btn" type="button">Повторить</button>
+      </div>
+
+      <div id="empty-state" class="state-box hidden">
+        <p class="state-title">Ничего не найдено</p>
+        <p class="state-sub">Попробуйте изменить запрос или сбросить фильтр новинок.</p>
+      </div>
+
+      <div id="catalog-root" class="catalog-root"></div>
+    </main>
+  </div>
+
+  <!-- Bottom Sheet Item Modal -->
+  <div id="item-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div id="modal-backdrop" class="modal-backdrop"></div>
+    <div class="modal-sheet">
+      <div class="modal-handle-wrap">
+        <div class="modal-handle"></div>
+      </div>
+
+      <button id="modal-close" class="modal-close" type="button" aria-label="Закрыть">✕</button>
+
+      <div class="modal-scroll">
+        <div id="modal-art-wrap" class="modal-art-wrap">
+          <div id="modal-shader" class="modal-shader"></div>
+          <img id="modal-img" class="modal-img" alt="" referrerpolicy="no-referrer">
+          <span id="modal-badge" class="modal-badge"></span>
+        </div>
+
+        <div class="modal-body">
+          <div class="modal-tags">
+            <span id="modal-rarity-pill" class="modal-pill"></span>
+            <span id="modal-category-pill" class="modal-pill modal-pill-muted"></span>
+          </div>
+
+          <h2 id="modal-title" class="modal-title"></h2>
+          <p id="modal-title-en" class="modal-title-en hidden"></p>
+          <p id="modal-set" class="modal-set hidden"></p>
+
+          <div class="modal-price-row">
+            <div class="modal-price-main">
+              <img id="modal-vbuck-icon" class="vbuck-icon-lg" src="https://fortnite-api.com/images/vbuck.png" alt="V-Bucks" referrerpolicy="no-referrer">
+              <span id="modal-price" class="modal-price-value"></span>
+              <span id="modal-regular-price" class="modal-regular-price hidden"></span>
+            </div>
+            <span id="modal-status-label" class="modal-status-label"></span>
+          </div>
+
+          <div id="modal-desc-block" class="modal-desc-block">
+            <p id="modal-desc-ru" class="modal-desc-ru"></p>
+            <p id="modal-desc-en" class="modal-desc-en hidden"></p>
+          </div>
+
+          <div class="modal-stats-grid">
+            <div class="stat-card">
+              <span class="stat-label">Первый выход</span>
+              <span id="modal-first-release" class="stat-value">—</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Отсутствовал</span>
+              <span id="modal-days-absent" class="stat-value">—</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">В магазине подряд</span>
+              <span id="modal-days-row" class="stat-value">—</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Появлений</span>
+              <span id="modal-appearances" class="stat-value">—</span>
+            </div>
+          </div>
+
+          <section id="modal-inside-section" class="modal-inside hidden">
+            <h3 class="modal-inside-title">Предметы в комплекте</h3>
+            <ul id="modal-inside-list" class="modal-inside-list"></ul>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
