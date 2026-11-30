@@ -303,6 +303,15 @@
     return `${n} дн.`;
   }
 
+  function formatIndexPrice(price, flag) {
+    if (flag === 'bp') return 'БП';
+    if (flag === 'crew') return 'Отряд';
+    if (flag === 'pack') return 'Пак';
+    if (flag === 'excl') return 'Экскл.';
+    if (!price || price <= 0) return '—';
+    return flag === 1 ? `${fmtNum(price)} V` : `~${fmtNum(price)} V`;
+  }
+
   let toastTimer = null;
   function showToast(msg) {
     els.toast.textContent = msg;
@@ -1453,7 +1462,8 @@
       nm.textContent = (owned ? '✓ ' : '') + name;
       const meta = document.createElement('div');
       meta.className = 'mini-card-meta';
-      meta.innerHTML = `<span>${season || CODE_TO_LABEL[catCode] || ''}</span><span>${fmtNum(estPrice)} V</span>`;
+      const pFlag = r[8];
+      meta.innerHTML = `<span>${season || CODE_TO_LABEL[catCode] || ''}</span><span>${formatIndexPrice(estPrice, pFlag)}</span>`;
       foot.appendChild(nm);
       foot.appendChild(meta);
 
@@ -1703,7 +1713,7 @@
         </div>
         <div class="mini-card-foot">
           <div class="mini-card-name">${wished ? '★ ' : ''}${it.name}</div>
-          <div class="mini-card-meta"><span>${it.category_label}</span><span>~${fmtNum(it.est_price)} V</span></div>
+          <div class="mini-card-meta"><span>${it.category_label}</span><span>${formatIndexPrice(it.est_price, it.price_flag)}</span></div>
         </div>
       `;
       card.addEventListener('click', () => {
