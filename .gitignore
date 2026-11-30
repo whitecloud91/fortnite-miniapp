@@ -1,5 +1,8 @@
-# Generated local tile cache (uploaded directly to GitHub Pages artifact, never committed)
+# Generated local tile cache & heavy indexes (deployed via GitHub Pages artifact, never committed)
 web/tiles/
+web/cosmetics_index.json
+web/upcoming_data.json
+web/rates.json
 
 # Python cache & local environments
 __pycache__/
