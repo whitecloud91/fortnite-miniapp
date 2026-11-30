@@ -10,14 +10,8 @@ Fortnite Item Shop -> Ultimate Ban-Proof Telegram Mini App (GitHub Pages) + Tele
   * https://fortnite-api.com/v2/cosmetics/br?language=ru    (Compact Locker & Wishlist Index)
   * https://fortnite.gg/api/items.json & bundles.json       (Original bg.jpg tiles)
   * https://open.er-api.com/v6/latest/USD                   (Live RUB/TRY/USD FX rates)
-
-Generates into web/:
-  * web/shop_data.json        - Today's shop (strictly sorted, deduplicated, 5 categories + new_today)
-  * web/tiles/*.jpg           - Locally baked 1:1 in-game tiles (zero Cloudflare 403 in WebView)
-  * web/upcoming_data.json    - Latest patch / upcoming cosmetics (outfits, emotes, pickaxes, gliders)
-  * web/cosmetics_index.json  - Ultra-compact cosmetic index for Locker & Global Wishlist Sniper
-  * web/rates.json            - Live FX rates (USD/RUB/TRY) + official V-Bucks pack reference prices
-  * web/archive/index.json & web/archive/YYYY-MM-DD.json - Compact 30-day shop rotation archive
+- Self-updating exact price database (`prices_db.json`) + `gameplayTags` Battle Pass/Crew/Pack
+  detection so Locker & Wishlist prices stay accurate and never charge V-Bucks for BP exclusives.
 
 Modes:
   python update_shop.py                # Build everything + notify Telegram
@@ -66,6 +60,7 @@ UPCOMING_DATA_PATH = WEB_DIR / "upcoming_data.json"
 COSMETICS_INDEX_PATH = WEB_DIR / "cosmetics_index.json"
 RATES_PATH = WEB_DIR / "rates.json"
 HISTORY_PATH = BASE_DIR / "history.json"
+PRICES_DB_PATH = BASE_DIR / "prices_db.json"
 WISHLIST_PATH = BASE_DIR / "wishlist.json"
 
 FORTNITE_API_SHOP_URL = "https://fortnite-api.com/v2/shop"
@@ -83,7 +78,6 @@ HTTP_TIMEOUT = 25
 DOWNLOAD_WORKERS = 16
 ARCHIVE_MAX_DAYS = 30
 
-# 276:296 aspect ratio @ 2x Retina
 TILE_WIDTH = 552
 TILE_HEIGHT = 592
 
@@ -96,7 +90,6 @@ CATEGORY_LABELS_RU = {
     "gliders": "Дельтапланы",
 }
 
-# Compact single-letter type codes for cosmetics_index.json
 CAT_TO_CODE = {
     "outfits": "o",
     "emotes": "e",
@@ -143,18 +136,17 @@ EXCLUDED_EMOTE_TYPES = {
     "athenatoy",
 }
 
-# Unified group_rank hierarchy (1..17, lower = higher priority)
 SERIES_GROUP_RANK: dict[str, int] = {
     "marvelseries": 1,
-    "columbusseries": 2,       # Star Wars
-    "dcuseries": 3,            # DC
-    "platformseries": 4,       # Gaming Legends
-    "creatorcollabseries": 5,  # Icon Series
-    "cubeseries": 6,           # Dark Series
-    "lavaseries": 7,           # Lava Series
-    "frozenseries": 8,         # Frozen Series
-    "shadowseries": 9,         # Shadow Series
-    "slurpseries": 10,         # Slurp Series
+    "columbusseries": 2,
+    "dcuseries": 3,
+    "platformseries": 4,
+    "creatorcollabseries": 5,
+    "cubeseries": 6,
+    "lavaseries": 7,
+    "frozenseries": 8,
+    "shadowseries": 9,
+    "slurpseries": 10,
 }
 OTHER_SERIES_RANK = 11
 
@@ -163,11 +155,10 @@ RARITY_GROUP_RANK: dict[str, int] = {
     "legendary": 13,
     "epic": 14,
     "rare": 15,
-    "standardshop": 16,  # Modern Chapter 5-7 skins / collabs with Common or missing rarity
-    "uncommon": 17,      # Classic green Uncommon
+    "standardshop": 16,
+    "uncommon": 17,
 }
 
-# Estimated V-Bucks value by (category, rarity_or_series_tier) for Locker valuation
 ESTIMATED_VBUCKS_BY_CAT_RARITY: dict[tuple[str, str], int] = {
     ("outfits", "legendary"): 2000,
     ("outfits", "mythic"): 2000,
@@ -192,7 +183,6 @@ ESTIMATED_VBUCKS_BY_CAT_RARITY: dict[tuple[str, str], int] = {
     ("gliders", "uncommon"): 500,
 }
 
-# Canonical in-game Fortnite radial gradient backgrounds (center -> edge)
 CANONICAL_BG_PALETTES: dict[str, tuple[str, str, str]] = {
     "marvelseries": ("#C52222", "#761010", "#380606"),
     "columbusseries": ("#1B56C4", "#0C2764", "#050E26"),
@@ -347,7 +337,6 @@ def get_canonical_colors(series_key: str, rarity_key: str) -> dict[str, str]:
 
 
 def estimate_item_vbucks(category: str, series_key: str, rarity_key: str) -> int:
-    """Estimate V-Bucks value of a cosmetic for Locker valuation."""
     if series_key:
         if category == "outfits":
             return 1500
@@ -355,6 +344,51 @@ def estimate_item_vbucks(category: str, series_key: str, rarity_key: str) -> int
             return 500
         return 800
     return ESTIMATED_VBUCKS_BY_CAT_RARITY.get((category, rarity_key), 800)
+
+
+def detect_non_shop_source(br: dict[str, Any]) -> str | None:
+    """
+    Detect Battle Pass / Crew / Starter Pack / Exclusive items from gameplayTags
+    so they are not falsely valued as Item Shop V-Bucks purchases.
+    Returns 'bp', 'crew', 'pack', 'excl', or None (Item Shop).
+    """
+    tags = br.get("gameplayTags") or []
+    if not isinstance(tags, list):
+        return None
+    joined = " ".join(str(t).lower() for t in tags)
+    if "source.itemshop" in joined:
+        return None
+    if "battlepass" in joined:
+        return "bp"
+    if "source.crew" in joined or ".crew." in joined:
+        return "crew"
+    if "starterpack" in joined or "realmoney" in joined:
+        return "pack"
+    if any(k in joined for k in ("source.promo", "source.event", "source.challenge", "source.free")):
+        return "excl"
+    return None
+
+
+def load_prices_db() -> dict[str, dict[str, int]]:
+    db: dict[str, dict[str, int]] = {"by_id": {}, "by_name": {}}
+    if PRICES_DB_PATH.exists():
+        try:
+            with PRICES_DB_PATH.open("r", encoding="utf-8") as f:
+                raw = json.load(f)
+            if isinstance(raw, dict):
+                if isinstance(raw.get("by_id"), dict):
+                    db["by_id"] = {str(k).lower(): int(v) for k, v in raw["by_id"].items() if int(v) > 0}
+                if isinstance(raw.get("by_name"), dict):
+                    db["by_name"] = {str(k).lower(): int(v) for k, v in raw["by_name"].items() if int(v) > 0}
+        except Exception as exc:
+            log.warning("Could not read prices_db.json (%s); starting fresh.", exc)
+    return db
+
+
+def save_prices_db(db: dict[str, dict[str, int]]) -> None:
+    with PRICES_DB_PATH.open("w", encoding="utf-8") as f:
+        json.dump(db, f, ensure_ascii=False, indent=2, sort_keys=True)
+    log.info("Updated %s (%d by_id, %d by_name)", PRICES_DB_PATH, len(db["by_id"]), len(db["by_name"]))
 
 
 # ---------------------------------------------------------------------------
@@ -401,7 +435,7 @@ def http_get_json(url: str, use_cffi: bool = True, timeout: int = HTTP_TIMEOUT) 
 
 
 def build_api_headers() -> dict[str, str]:
-    headers = {"User-Agent": "fortnite-shop-tma/4.0"}
+    headers = {"User-Agent": "fortnite-shop-tma/4.1"}
     api_key = os.getenv("FORTNITE_API_KEY", "").strip()
     if api_key:
         headers["Authorization"] = api_key
@@ -1065,7 +1099,6 @@ def materialize_all_tiles(all_items: list[dict[str, Any]]) -> None:
 # ---------------------------------------------------------------------------
 
 def build_fx_rates(shop_date_str: str) -> dict[str, Any]:
-    """Fetch public live FX rates (USD -> RUB, TRY) with safe built-in defaults."""
     rub_per_usd = 96.0
     try_per_usd = 35.0
     source = "fallback"
@@ -1105,8 +1138,33 @@ def build_fx_rates(shop_date_str: str) -> dict[str, Any]:
     return rates_data
 
 
-def build_upcoming_data(shop_date_str: str) -> None:
-    """Fetch latest patch cosmetics (/v2/cosmetics/new) for the 'Скоро в игре' section."""
+def resolve_cosmetic_price_and_flag(
+    br: dict[str, Any],
+    cat: str,
+    sk: str,
+    rk: str,
+    prices_db: dict[str, dict[str, int]],
+) -> tuple[int, int | str]:
+    """
+    Determine exact price & price_flag for a cosmetic:
+    - If gameplayTags mark Battle Pass / Crew / Starter Pack / Exclusive -> (0, 'bp'|'crew'|'pack'|'excl')
+    - Else if exact price exists in prices_db (by ID or lowercase name) -> (exact_price, 1)
+    - Else -> (estimated_price, 0)
+    """
+    non_shop = detect_non_shop_source(br)
+    if non_shop is not None:
+        return 0, non_shop
+
+    cid = str(br.get("id") or "").strip().lower()
+    name_low = str(br.get("name") or "").strip().lower()
+    exact_price = prices_db["by_id"].get(cid) or prices_db["by_name"].get(name_low)
+    if exact_price and exact_price > 0:
+        return exact_price, 1
+
+    return estimate_item_vbucks(cat, sk, rk), 0
+
+
+def build_upcoming_data(shop_date_str: str, prices_db: dict[str, dict[str, int]]) -> None:
     items: list[dict[str, Any]] = []
     build_version = ""
 
@@ -1131,6 +1189,7 @@ def build_upcoming_data(shop_date_str: str) -> None:
             sk = get_series_key(br)
             rk = get_rarity_key(br)
             gr = compute_group_rank(sk, rk)
+            price, price_flag = resolve_cosmetic_price_and_flag(br, cat, sk, rk, prices_db)
             imgs = br.get("images") or {}
             icon = str(imgs.get("icon") or imgs.get("smallIcon") or imgs.get("featured") or "").strip()
             series_obj = br.get("series") if isinstance(br.get("series"), dict) else None
@@ -1150,7 +1209,8 @@ def build_upcoming_data(shop_date_str: str) -> None:
                 "rarity_name": str(rarity_obj.get("value") or "").strip() if rarity_obj else "Стандартная",
                 "set_name": str(set_obj.get("value") or "").strip() if set_obj else "",
                 "group_rank": gr,
-                "est_price": estimate_item_vbucks(cat, sk, rk),
+                "est_price": price,
+                "price_flag": price_flag,
                 "icon": icon,
                 "colors": get_canonical_colors(sk, rk),
             })
@@ -1171,11 +1231,11 @@ def build_upcoming_data(shop_date_str: str) -> None:
     log.info("Saved %s (%d upcoming items, build=%s)", UPCOMING_DATA_PATH, len(out["items"]), build_version or "n/a")
 
 
-def build_cosmetics_index(shop_date_str: str) -> None:
+def build_cosmetics_index(shop_date_str: str, prices_db: dict[str, dict[str, int]]) -> None:
     """
     Build an ultra-compact cosmetic index (web/cosmetics_index.json) from public
     fortnite-api.com/v2/cosmetics/br?language=ru for Safe Manual Locker & Global Wishlist Sniper.
-    Row format: [cid, name_ru, cat_code, group_rank, est_price, season_label, icon_url, series_or_rarity]
+    Row format: [cid, name_ru, cat_code, group_rank, price, season_label, icon_url, tier_label, price_flag]
     """
     rows: list[list[Any]] = []
     try:
@@ -1198,7 +1258,7 @@ def build_cosmetics_index(shop_date_str: str) -> None:
             sk = get_series_key(br)
             rk = get_rarity_key(br)
             gr = compute_group_rank(sk, rk)
-            est_price = estimate_item_vbucks(cat, sk, rk)
+            price, price_flag = resolve_cosmetic_price_and_flag(br, cat, sk, rk, prices_db)
 
             intro = br.get("introduction") if isinstance(br.get("introduction"), dict) else {}
             chap = str(intro.get("chapter") or "").strip()
@@ -1221,10 +1281,11 @@ def build_cosmetics_index(shop_date_str: str) -> None:
                 name,
                 CAT_TO_CODE[cat],
                 gr,
-                est_price,
+                price,
                 season_label,
                 icon,
                 tier_label,
+                price_flag,
             ])
 
         rows.sort(key=lambda r: (r[3], -r[4], r[1].lower()))
@@ -1234,7 +1295,7 @@ def build_cosmetics_index(shop_date_str: str) -> None:
     out = {
         "date": shop_date_str,
         "count": len(rows),
-        "cols": ["id", "name", "cat", "rank", "price", "season", "icon", "tier"],
+        "cols": ["id", "name", "cat", "rank", "price", "season", "icon", "tier", "flag"],
         "rows": rows,
     }
     WEB_DIR.mkdir(parents=True, exist_ok=True)
@@ -1244,10 +1305,6 @@ def build_cosmetics_index(shop_date_str: str) -> None:
 
 
 def update_shop_archive(shop_data: dict[str, Any]) -> None:
-    """
-    Save a lightweight daily snapshot into web/archive/YYYY-MM-DD.json (max 30 days)
-    and update web/archive/index.json so users can browse past rotations in the Mini App.
-    """
     ARCHIVE_DIR.mkdir(parents=True, exist_ok=True)
     shop_date = str(shop_data.get("date") or "")
     if not shop_date:
@@ -1279,7 +1336,6 @@ def update_shop_archive(shop_data: dict[str, Any]) -> None:
     with snap_path.open("w", encoding="utf-8") as f:
         json.dump(snapshot, f, ensure_ascii=False, separators=(",", ":"))
 
-    # Prune snapshots older than ARCHIVE_MAX_DAYS
     day_files = sorted(
         [p for p in ARCHIVE_DIR.glob("????-??-??.json")],
         key=lambda p: p.stem,
@@ -1428,7 +1484,6 @@ def save_history(history: dict[str, Any]) -> None:
 
 
 def load_repo_wishlist() -> set[str]:
-    """Load optional wishlist.json (cosmetic IDs or names) for Telegram sniper alerts."""
     if not WISHLIST_PATH.exists():
         return set()
     try:
@@ -1493,6 +1548,7 @@ def build_shop_data(poll_utc_today: bool = True, build_extras: bool = True) -> d
     log.info("Raw shop entries received: %d (date: %s)", len(entries), shop_date_str)
 
     history = load_history()
+    prices_db = load_prices_db()
     same_day_rerun = history.get("last_date") == shop_date_str
     baseline_items: dict[str, Any] = (
         history.get("prev_items", {}) if same_day_rerun else history.get("items", {})
@@ -1553,6 +1609,14 @@ def build_shop_data(poll_utc_today: bool = True, build_extras: bool = True) -> d
             name_en = extract_devname_title(entry.get("devName"))
             desc_en = ""
 
+        # Record exact single-item shop price into self-updating prices_db.json
+        primary_cid = str(primary_item.get("id") or "").strip().lower()
+        if not is_bundle and final_price > 0 and primary_cid:
+            prices_db["by_id"][primary_cid] = final_price
+            prices_db["by_name"][name.lower()] = final_price
+            if name_en:
+                prices_db["by_name"][name_en.lower()] = final_price
+
         series_obj = primary_item.get("series") if isinstance(primary_item.get("series"), dict) else None
         rarity_obj = primary_item.get("rarity") if isinstance(primary_item.get("rarity"), dict) else None
         series_key = get_series_key(primary_item)
@@ -1569,7 +1633,6 @@ def build_shop_data(poll_utc_today: bool = True, build_extras: bool = True) -> d
         en_set_obj = en_primary.get("set") if isinstance(en_primary, dict) and isinstance(en_primary.get("set"), dict) else None
         set_name_en = str(en_set_obj.get("value") or "").strip() if en_set_obj else ""
 
-        primary_cid = str(primary_item.get("id") or "").strip().lower()
         if is_bundle:
             nda_id = str((entry.get("newDisplayAsset") or {}).get("id") or "").strip().lower()
             track_key = f"bundle:{nda_id}" if nda_id else f"bundle:{name.lower()}"
@@ -1769,13 +1832,13 @@ def build_shop_data(poll_utc_today: bool = True, build_extras: bool = True) -> d
             "prev_items": history.get("items", {}),
         }
     save_history(updated_history)
+    save_prices_db(prices_db)
 
-    # Build ban-proof companion datasets in parallel
     if build_extras:
         with ThreadPoolExecutor(max_workers=4) as pool:
             pool.submit(build_fx_rates, shop_date_str)
-            pool.submit(build_upcoming_data, shop_date_str)
-            pool.submit(build_cosmetics_index, shop_date_str)
+            pool.submit(build_upcoming_data, shop_date_str, prices_db)
+            pool.submit(build_cosmetics_index, shop_date_str, prices_db)
             pool.submit(update_shop_archive, output_data)
 
     return output_data
@@ -1808,7 +1871,6 @@ def pick_top_highlights(shop_data: dict[str, Any], limit: int = 5) -> list[dict[
 
 
 def find_wishlist_matches(shop_data: dict[str, Any]) -> list[dict[str, Any]]:
-    """Match today's shop against optional wishlist.json (by cosmetic_id, track_key, or name)."""
     wished = load_repo_wishlist()
     if not wished:
         return []
