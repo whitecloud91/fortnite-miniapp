@@ -16,12 +16,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build_deploy_notify:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -63,14 +59,36 @@ jobs:
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload web/ (with tiles, cosmetics index, upcoming, rates, archive) for GitHub Pages
+      - name: Upload web/ artifact for GitHub Pages
         uses: actions/upload-pages-artifact@v3
         with:
           path: 'web'
 
+  deploy_and_notify:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Wait for GitHub artifact index sync
+        run: sleep 15
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Checkout updated shop_data.json
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11 for notification
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install notification dependencies
+        run: pip install requests Pillow
 
       - name: Send Telegram channel notification (after Pages deploy)
         env:
