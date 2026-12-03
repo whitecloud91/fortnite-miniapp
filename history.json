@@ -1,7 +1,1113 @@
 {
-  "last_date": "2026-12-02",
-  "prev_date": "2026-12-01",
+  "last_date": "2026-12-03",
+  "prev_date": "2026-12-02",
   "items": {
+    "item:pickaxe_heatervillamiss": {
+      "name": "Титановая бейсбольная бита",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_facetblom": {
+      "name": "Рю-ичимодзи",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_panoramic": {
+      "name": "360 градусов",
+      "category": "emotes",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:pickaxe_weaveharbor": {
+      "name": "Корона Nick Eh 30",
+      "category": "pickaxes",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:eid_sprinkler": {
+      "name": "Полив",
+      "category": "emotes",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:pickaxe_celerystitch": {
+      "name": "Гигантский кусок мяса",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_rookgecko": {
+      "name": "Комплект Lil' Uzi Vert",
+      "category": "bundles",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_tonicmailyam": {
+      "name": "Перчатки A$AP",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_flipperbalm": {
+      "name": "Ножи Багги",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_avenuepole": {
+      "name": "Комплект «Пакман»",
+      "category": "bundles",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_architect_dab": {
+      "name": "Комплект шкафчика Bak",
+      "category": "bundles",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:eid_icicle": {
+      "name": "Снежное оригами",
+      "category": "emotes",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:eid_platinumgrillz": {
+      "name": "Woke Up",
+      "category": "emotes",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "bundle:dav2_character_trackwaver": {
+      "name": "Ангел",
+      "category": "bundles",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:cid_659_athena_commando_m_mriceguy": {
+      "name": "Северянин",
+      "category": "outfits",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:cid_383_athena_commando_f_cacti": {
+      "name": "Колючка",
+      "category": "outfits",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:pickaxe_id_190_golfclub": {
+      "name": "Айрон",
+      "category": "pickaxes",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:cid_979_athena_commando_m_snowboarder": {
+      "name": "Карвер",
+      "category": "outfits",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "bundle:dav2_featured_alfredobundle": {
+      "name": "КОМПЛЕКТ ALI-A",
+      "category": "bundles",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:character_mimicglean": {
+      "name": "Аста",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_whisk": {
+      "name": "Высший класс",
+      "category": "emotes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_feathermud": {
+      "name": "Фанатская лама",
+      "category": "emotes",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:pickaxe_loomrise": {
+      "name": "Пятитонный молот",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_feathermudlounge": {
+      "name": "Лионель Месси",
+      "category": "outfits",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:pickaxe_feathermudglance": {
+      "name": "Кристальные рога",
+      "category": "pickaxes",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:character_feelunionmoo": {
+      "name": "Нарядная Ironmouse",
+      "category": "outfits",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:eid_shoeshine": {
+      "name": "REDRED",
+      "category": "emotes",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:eid_januarybop": {
+      "name": "Jabba Switchway",
+      "category": "emotes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_sleekrivet": {
+      "name": "Главарь Кодзи",
+      "category": "outfits",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:character_cupidhunter": {
+      "name": "Акари",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_flinttwirl": {
+      "name": "Алебарда Суисэй",
+      "category": "pickaxes",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "bundle:dav2_character_loosecreep": {
+      "name": "Трейсер",
+      "category": "bundles",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_mimicglean": {
+      "name": "Комплект «Чёрный клевер»",
+      "category": "bundles",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_cedarhaze_bass": {
+      "name": "Бас-гитара Скотта",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_flinttwirl_mic": {
+      "name": "Космический микрофон",
+      "category": "pickaxes",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:character_loomrise": {
+      "name": "Усопп",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_peonypizza": {
+      "name": "Надувной якорь Мику",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_skiffgrind": {
+      "name": "Мини-Токки",
+      "category": "emotes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_stonefly": {
+      "name": "BIBBIDIBA",
+      "category": "emotes",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "bundle:dav2_bundle_featured_feelunion": {
+      "name": "Комплект Ironmouse",
+      "category": "bundles",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:pickaxe_slumpafter": {
+      "name": "Жезл Ноэль",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_weaveharbor": {
+      "name": "Комплект Nick Eh 30",
+      "category": "bundles",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:character_amour": {
+      "name": "Фолли",
+      "category": "outfits",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:character_weaveharbor": {
+      "name": "Nick Eh 30",
+      "category": "outfits",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:character_cedarhaze": {
+      "name": "Скотт Пилигрим",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_rookgeckorod": {
+      "name": "Lil Uzi Vert",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_humanbeing": {
+      "name": "Комплект «Бессмертный панк»",
+      "category": "bundles",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_peonypizza": {
+      "name": "Комплект «Капитан Хацунэ Мику»",
+      "category": "bundles",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:cid_785_athena_commando_f_python": {
+      "name": "Алая Змея",
+      "category": "outfits",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:cid_706_athena_commando_m_henchmanbad_34lvu": {
+      "name": "Штурмовик «Тени»",
+      "category": "outfits",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:character_thornededen": {
+      "name": "Терния",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_innocent": {
+      "name": "Criminals",
+      "category": "emotes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_pearltaffy_guitar": {
+      "name": "Гитара Оливии",
+      "category": "pickaxes",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:eid_memory": {
+      "name": "Пальцем в небо",
+      "category": "emotes",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:cid_786_athena_commando_f_cavalrybandit_ghost": {
+      "name": "Двойной агент Молчанка",
+      "category": "outfits",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:character_mileahoy": {
+      "name": "Саёри",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_danderclay": {
+      "name": "Вихрь офуды",
+      "category": "emotes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_feelunionski": {
+      "name": "Удар любви Ironmouse",
+      "category": "pickaxes",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_marlinyeast": {
+      "name": "Комплект «Кот в сапогах»",
+      "category": "bundles",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_slumpafter": {
+      "name": "Ноэль",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "bundle:dav2_featured_shadowpickaxe_bundle": {
+      "name": "Набор кирок «Тени»",
+      "category": "bundles",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:pickaxe_trackwaver": {
+      "name": "Кирка-кадуцей",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_skiffgrind": {
+      "name": "Меч Токки",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_trackwaver": {
+      "name": "Ангел рядом",
+      "category": "emotes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_caninecronutdig": {
+      "name": "Гольф-кар",
+      "category": "emotes",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:glider_id_070_darkviking": {
+      "name": "Ледокрыл",
+      "category": "gliders",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:pickaxe_heatervilla_drumstick": {
+      "name": "Палочки Рамоны",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_bythefire": {
+      "name": "Iko Iko",
+      "category": "emotes",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:pickaxe_swornsnout": {
+      "name": "Дух Борея",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_peonypizza": {
+      "name": "Капитан Хацунэ Мику",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_tourbus": {
+      "name": "Танец Ninja",
+      "category": "emotes",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_celerystitch": {
+      "name": "Набор One Piece",
+      "category": "bundles",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_toteyurt": {
+      "name": "Губительные серпы",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:cid_458_athena_commando_m_techmage": {
+      "name": "Вектор",
+      "category": "outfits",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:pickaxe_id_267_raptorblackops": {
+      "name": "Синяя молния",
+      "category": "pickaxes",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_cedarhaze": {
+      "name": "Комплект Скотта Пилигрима",
+      "category": "bundles",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_flipperbalm": {
+      "name": "Багги",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_celerystitch_guitar": {
+      "name": "Соломенная гитара",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_feathermud": {
+      "name": "Комплект «Месси»",
+      "category": "bundles",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_brandcreed": {
+      "name": "Набор «Соломенные шляпы»",
+      "category": "bundles",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:cid_825_athena_commando_f_sportsfashion": {
+      "name": "Аделина",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_mimicglean": {
+      "name": "Меч демона-убийцы",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_celerystitch": {
+      "name": "Манки Д. Луффи",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_loosecreep": {
+      "name": "Умопомрачительные скачки",
+      "category": "emotes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:cid_024_athena_commando_f": {
+      "name": "Разведчик-специалист",
+      "category": "outfits",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:pickaxe_avenuepole": {
+      "name": "Перчатки Пакмана",
+      "category": "pickaxes",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_derbyswarm_static": {
+      "name": "Платиновая Леди Гага",
+      "category": "bundles",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_rookgeckorye": {
+      "name": "What You Saying",
+      "category": "emotes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_feathermudlounge": {
+      "name": "Золотой кубок",
+      "category": "pickaxes",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:eid_celerystitch": {
+      "name": "Множество ударов",
+      "category": "emotes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_peonypizza_mic": {
+      "name": "Микрофон Мику",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:cid_900_athena_commando_m_famine": {
+      "name": "Ловчий",
+      "category": "outfits",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:pickaxe_humanbeing": {
+      "name": "Костяной микрофон",
+      "category": "pickaxes",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:pickaxe_shonestays": {
+      "name": "Клык Роковой Вдовы",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_id_403_cavalrybanditshadow1h": {
+      "name": "Бесшумные тени",
+      "category": "pickaxes",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:character_pearltaffyvista": {
+      "name": "Романтичная Оливия Родриго",
+      "category": "outfits",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:eid_rookgeckorod": {
+      "name": "XO Tour Llif3",
+      "category": "emotes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_rookgeckorye": {
+      "name": "Рок-образ Lil Uzi Vert",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_dodgyoven": {
+      "name": "Цепкие лапки",
+      "category": "pickaxes",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:cid_a_415_athena_commando_m_alfredo": {
+      "name": "Ali-A",
+      "category": "outfits",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:pickaxe_derbyswarm_keytar": {
+      "name": "Платиновая клавитара «Хроматика»",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:glider_trackwaver": {
+      "name": "Крылья валькирии Ангела",
+      "category": "gliders",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_tonicmailweb_mic": {
+      "name": "Бум-микрофон Роки",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:cid_197_athena_commando_f_biker": {
+      "name": "Фурия",
+      "category": "outfits",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_danderclay": {
+      "name": "Комплект «Роковая Вдова и Кирико»",
+      "category": "bundles",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_playfulaero": {
+      "name": "Моника",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_insightbawl": {
+      "name": "Санджи",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_waitingroom": {
+      "name": "Image",
+      "category": "emotes",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_dodgyoven": {
+      "name": "Комплект «Кошачья душа»",
+      "category": "bundles",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:character_tonicmailyam": {
+      "name": "Rugahand",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_danderclay": {
+      "name": "Кирико",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_feelunionmoo": {
+      "name": "Адский танец",
+      "category": "emotes",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:glider_tonicmailweb": {
+      "name": "Вертолёт Flacko",
+      "category": "gliders",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_brandcreed": {
+      "name": "Испытание воли",
+      "category": "emotes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_feelunionski": {
+      "name": "Ironmouse",
+      "category": "outfits",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:eid_toteyurt": {
+      "name": "Неотвратимость",
+      "category": "emotes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_boastjoint": {
+      "name": "Нами",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_id_801_alfredomale": {
+      "name": "Технологичный посох",
+      "category": "pickaxes",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:cid_a_313_athena_commando_m_blizzardbomber": {
+      "name": "Вязанный Джоунси",
+      "category": "outfits",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:glider_id_148_cyberscavenger": {
+      "name": "Технолёт",
+      "category": "gliders",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:cid_680_athena_commando_m_streetrat": {
+      "name": "Нэдзуми",
+      "category": "outfits",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:eid_weaveharbor": {
+      "name": "Думаешь, ТЫ король?",
+      "category": "emotes",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:pickaxe_id_526_snowboardermale1h": {
+      "name": "Заморозки",
+      "category": "pickaxes",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "bundle:dav2_character_flinttwirl": {
+      "name": "Суисэй Хосимати",
+      "category": "bundles",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:pickaxe_id_302_tourbus1h": {
+      "name": "Двойные катаны",
+      "category": "pickaxes",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:cid_222_athena_commando_f_darkviking": {
+      "name": "Валькирия",
+      "category": "outfits",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:cid_787_athena_commando_m_heist_ghost": {
+      "name": "Двойной агент Козырь",
+      "category": "outfits",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "bundle:dav2_featured_doubleagent_bundle": {
+      "name": "Набор «Двойные агенты»",
+      "category": "bundles",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:pickaxe_loosecreep": {
+      "name": "Импульсные ножи Трейсер",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_feelunionski": {
+      "name": "Плачь-плачь",
+      "category": "emotes",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:pickaxe_rookgeckorye_guitar": {
+      "name": "Гитара для тура",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_spartansmirk": {
+      "name": "Ночная снайперша",
+      "category": "outfits",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:character_swornsnout": {
+      "name": "Юно",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_cedarhaze": {
+      "name": "Сила любви",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_tonicmailweb": {
+      "name": "Вертолёт",
+      "category": "emotes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_feathermudglance": {
+      "name": "Непринуждённый Месси",
+      "category": "outfits",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:character_dodgyoven": {
+      "name": "Агата",
+      "category": "outfits",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:glider_id_367_alfredomale": {
+      "name": "Плазменные крылья",
+      "category": "gliders",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:pickaxe_heatervilla": {
+      "name": "Огромный молот",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_insightbawl": {
+      "name": "Кухонная утварь Санджи",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_boastjoint": {
+      "name": "Климатический посох",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "bundle:dav2_character_facetblom": {
+      "name": "Гэндзи",
+      "category": "bundles",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_pearltaffyvista": {
+      "name": "good 4 u",
+      "category": "emotes",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:cid_475_athena_commando_m_multibot": {
+      "name": "Капитан команды роботов",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_humanbeing": {
+      "name": "Скелетон",
+      "category": "outfits",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "bundle:dav2_character_skiffgrind": {
+      "name": "D.Va",
+      "category": "bundles",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_dab": {
+      "name": "Дэб",
+      "category": "emotes",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "bundle:dav2_bundle_featured_tonicmail": {
+      "name": "Комплект A$AP Rocky",
+      "category": "bundles",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:cid_436_athena_commando_m_reconspecialist": {
+      "name": "Выживальщик",
+      "category": "outfits",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:eid_cedarhaze": {
+      "name": "Повышение уровня любви",
+      "category": "emotes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:cid_788_athena_commando_m_mastermind_ghost": {
+      "name": "Двойной Агент Хаоса",
+      "category": "outfits",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:pickaxe_id_408_mastermindshadow": {
+      "name": "Коса опустошения",
+      "category": "pickaxes",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:character_toteyurt": {
+      "name": "Смерть («Кот в сапогах»)",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_grapefruit": {
+      "name": "Погружение в игру",
+      "category": "emotes",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:character_solvebade": {
+      "name": "Нацуки",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_heatervilla": {
+      "name": "Рамона",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_pearltaffy": {
+      "name": "Комплект «Оливия Родриго»",
+      "category": "bundles",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:cid_860_athena_commando_f_elastic": {
+      "name": "Динамика",
+      "category": "outfits",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:pickaxe_pearltaffy_mic": {
+      "name": "Микрофон Оливии",
+      "category": "pickaxes",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:character_beepprime": {
+      "name": "Юри",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_rookgeckorod": {
+      "name": "Крылатая кирка",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_flinttwirl": {
+      "name": "Комплект «Суисэй Хосимати»",
+      "category": "bundles",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:eid_jumpingjoy_wkpg4": {
+      "name": "I Like To Move It",
+      "category": "emotes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_tourbus": {
+      "name": "Комплект Ninja",
+      "category": "bundles",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_kicks_cacti": {
+      "name": "Комплект «Колючий характер»",
+      "category": "bundles",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:character_tonicmailweb": {
+      "name": "Гроза улиц Flacko",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_danderclay": {
+      "name": "Кунай Кирико",
+      "category": "pickaxes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_pearltaffyopera": {
+      "name": "Оливия Родриго (SOUR)",
+      "category": "outfits",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:pickaxe_feelunionmoo_mic": {
+      "name": "Микрофон тьмы Ironmouse",
+      "category": "pickaxes",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:glider_celerystitch": {
+      "name": "Гоинг Мерри",
+      "category": "gliders",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:pickaxe_id_407_heistshadow": {
+      "name": "Золотая монтировка",
+      "category": "pickaxes",
+      "days_in_row": 1,
+      "is_new": true
+    },
+    "item:eid_peonypizza": {
+      "name": "Miku Miku ni Shite Ageru♪",
+      "category": "emotes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_brandcreed": {
+      "name": "Ророноа Зоро",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:cid_519_athena_commando_m_raptorblackops": {
+      "name": "Стервятник",
+      "category": "outfits",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:eid_alfredo": {
+      "name": "Оки-диплодоки",
+      "category": "emotes",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_trackwaver": {
+      "name": "Комплект Overwatch",
+      "category": "bundles",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_pearltaffyopera": {
+      "name": "maggots for brains",
+      "category": "emotes",
+      "days_in_row": 2,
+      "is_new": false
+    },
+    "item:cid_605_athena_commando_m_tourbus": {
+      "name": "Ninja",
+      "category": "outfits",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:eid_marinara": {
+      "name": "Добрый панк",
+      "category": "emotes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:character_moralkoreline": {
+      "name": "Наёмница Кора",
+      "category": "outfits",
+      "days_in_row": 3,
+      "is_new": false
+    },
+    "item:character_shonestays": {
+      "name": "Роковая Вдова",
+      "category": "outfits",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_tonicmailyam": {
+      "name": "Бунт!",
+      "category": "emotes",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "bundle:dav2_bundle_featured_beepprime": {
+      "name": "Комплект Doki Doki Literature Club",
+      "category": "bundles",
+      "days_in_row": 4,
+      "is_new": false
+    },
+    "item:eid_highfashion": {
+      "name": "Раскованный танец",
+      "category": "emotes",
+      "days_in_row": 3,
+      "is_new": false
+    }
+  },
+  "prev_items": {
     "item:pickaxe_heatervillamiss": {
       "name": "Титановая бейсбольная бита",
       "category": "pickaxes",
@@ -1291,1304 +2397,6 @@
       "category": "emotes",
       "days_in_row": 2,
       "is_new": false
-    }
-  },
-  "prev_items": {
-    "item:pickaxe_heatervillamiss": {
-      "name": "Титановая бейсбольная бита",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_facetblom": {
-      "name": "Рю-ичимодзи",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_stridemice_guitar": {
-      "name": "Двухгрифовая гитара Daft Punk",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_panoramic": {
-      "name": "360 градусов",
-      "category": "emotes",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:pickaxe_celerystitch": {
-      "name": "Гигантский кусок мяса",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_rookgecko": {
-      "name": "Комплект Lil' Uzi Vert",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_tonicmailyam": {
-      "name": "Перчатки A$AP",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_flipperbalm": {
-      "name": "Ножи Багги",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:cid_929_athena_commando_m_nauticalpajamas_c": {
-      "name": "Сержант Соня",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_platinumgrillz": {
-      "name": "Woke Up",
-      "category": "emotes",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "bundle:dav2_character_trackwaver": {
-      "name": "Ангел",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_stridemicegiant": {
-      "name": "Around the World",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_featured_alfredobundle": {
-      "name": "КОМПЛЕКТ ALI-A",
-      "category": "bundles",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:character_mimicglean": {
-      "name": "Аста",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_budblossom": {
-      "name": "Танец с розами",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_whisk": {
-      "name": "Высший класс",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_buttoncase": {
-      "name": "Искреннее ликование",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_sleepyuni": {
-      "name": "Сонник",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_loomrise": {
-      "name": "Пятитонный молот",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_character_hornedwretch": {
-      "name": "Акультура",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_feelunionmoo": {
-      "name": "Нарядная Ironmouse",
-      "category": "outfits",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "bundle:dav2_bundle_featured_budblossom": {
-      "name": "Комплект «Розы и руины»",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_character_toothgreek": {
-      "name": "Лив Морган",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_hornedwretch": {
-      "name": "Оккультные серпы",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_januarybop": {
-      "name": "Jabba Switchway",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_cupidhunter": {
-      "name": "Акари",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_lexablitz": {
-      "name": "Перипетии судьбы",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:cid_a_417_athena_commando_f_armadillo": {
-      "name": "Защитница робота",
-      "category": "outfits",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "bundle:dav2_character_loosecreep": {
-      "name": "Трейсер",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_mimicglean": {
-      "name": "Комплект «Чёрный клевер»",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_cedarhaze_bass": {
-      "name": "Бас-гитара Скотта",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_loomrise": {
-      "name": "Усопп",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_peonypizza": {
-      "name": "Надувной якорь Мику",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_skiffgrind": {
-      "name": "Мини-Токки",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_feelunion": {
-      "name": "Комплект Ironmouse",
-      "category": "bundles",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:pickaxe_sleepyduck": {
-      "name": "Пузырьковая пищалка",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_slumpafter": {
-      "name": "Жезл Ноэль",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_amour": {
-      "name": "Фолли",
-      "category": "outfits",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:character_cedarhaze": {
-      "name": "Скотт Пилигрим",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_rookgeckorod": {
-      "name": "Lil Uzi Vert",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_character_quirkluster": {
-      "name": "Чха Хэин",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_peonypizza": {
-      "name": "Комплект «Капитан Хацунэ Мику»",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:cid_664_athena_commando_m_gummi": {
-      "name": "Полип",
-      "category": "outfits",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:cid_785_athena_commando_f_python": {
-      "name": "Алая Змея",
-      "category": "outfits",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:pickaxe_ballerina": {
-      "name": "Ледяная пика",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_thornededen": {
-      "name": "Терния",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:cid_706_athena_commando_m_henchmanbad_34lvu": {
-      "name": "Штурмовик «Тени»",
-      "category": "outfits",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:eid_innocent": {
-      "name": "Criminals",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_mileahoy": {
-      "name": "Саёри",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_id_600_darkelffemale": {
-      "name": "Кристальный посох",
-      "category": "pickaxes",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:eid_danderclay": {
-      "name": "Вихрь офуды",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_bigchuggus": {
-      "name": "Комплект «Нектарный крушитель»",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_feelunionski": {
-      "name": "Удар любви Ironmouse",
-      "category": "pickaxes",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:pickaxe_crosswiper": {
-      "name": "Нектарный проламыватель",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_marlinyeast": {
-      "name": "Комплект «Кот в сапогах»",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_slumpafter": {
-      "name": "Ноэль",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_birchpalace": {
-      "name": "Кроваво-красный командир Игрис",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_trackwaver": {
-      "name": "Кирка-кадуцей",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_skiffgrind": {
-      "name": "Меч Токки",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_trackwaver": {
-      "name": "Ангел рядом",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:cid_716_athena_commando_m_blueflames": {
-      "name": "Профессор Нектар",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:cid_930_athena_commando_m_nauticalpajamas_d": {
-      "name": "Полковник Полуночник",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:glider_id_070_darkviking": {
-      "name": "Ледокрыл",
-      "category": "gliders",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:pickaxe_heatervilla_drumstick": {
-      "name": "Палочки Рамоны",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_oathbound": {
-      "name": "Дуэль Клятвенников",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_swornsnout": {
-      "name": "Дух Борея",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_peonypizza": {
-      "name": "Капитан Хацунэ Мику",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_buttoncase": {
-      "name": "Сабля Коди",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_ballerina": {
-      "name": "Морозная балерина",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_mattedecoy_guitar": {
-      "name": "Ход конём",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_tourbus": {
-      "name": "Танец Ninja",
-      "category": "emotes",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "bundle:dav2_bundle_featured_celerystitch": {
-      "name": "Набор One Piece",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_quirkluster": {
-      "name": "Ранговое чутьё",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_toteyurt": {
-      "name": "Губительные серпы",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_id_267_raptorblackops": {
-      "name": "Синяя молния",
-      "category": "pickaxes",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:character_thornypoint": {
-      "name": "Аранца",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_cedarhaze": {
-      "name": "Комплект Скотта Пилигрима",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_flipperbalm": {
-      "name": "Багги",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_ballerina": {
-      "name": "Комплект «Изящные пируэты»",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_budblossom": {
-      "name": "Цветочные кусаригамы",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_creamdecoy": {
-      "name": "Каисса",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_stridemicedeep": {
-      "name": "GM08",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_celerystitch_guitar": {
-      "name": "Соломенная гитара",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_stridemicedeep": {
-      "name": "Get Lucky",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_brandcreed": {
-      "name": "Набор «Соломенные шляпы»",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_rosejewel": {
-      "name": "Роуз",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_rampcanal": {
-      "name": "«Ядовитый клык» и «Убийца рыцарей»",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_character_lexablitz": {
-      "name": "Клятвенница Лекса",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:cid_825_athena_commando_f_sportsfashion": {
-      "name": "Аделина",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_sleepyuni": {
-      "name": "Зачищатель",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_partyjelly": {
-      "name": "Мини-субмарина",
-      "category": "emotes",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:pickaxe_mimicglean": {
-      "name": "Меч демона-убийцы",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_celerystitch": {
-      "name": "Манки Д. Луффи",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_loosecreep": {
-      "name": "Умопомрачительные скачки",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_toothgreek": {
-      "name": "Комплект «Лив Морган»",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_derbyswarm_static": {
-      "name": "Платиновая Леди Гага",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_rookgeckorye": {
-      "name": "What You Saying",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_celerystitch": {
-      "name": "Множество ударов",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_peonypizza_mic": {
-      "name": "Микрофон Мику",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:cid_900_athena_commando_m_famine": {
-      "name": "Ловчий",
-      "category": "outfits",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:character_stridemicegiant": {
-      "name": "TB3",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_sleepyduck": {
-      "name": "Комплект «Приятных сновидений»",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_winterwinds": {
-      "name": "Снежная буря",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_shonestays": {
-      "name": "Клык Роковой Вдовы",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_skullarcana": {
-      "name": "Космическая коса",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:glider_id_155_jellyfish": {
-      "name": "Медуза",
-      "category": "gliders",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:pickaxe_birchpalace": {
-      "name": "Меч Короля демонов",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_rookgeckorod": {
-      "name": "XO Tour Llif3",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_combcrater": {
-      "name": "Светящийся прах",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_rookgeckorye": {
-      "name": "Рок-образ Lil Uzi Vert",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_strikinglybright": {
-      "name": "Элла Прыск",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:cid_a_415_athena_commando_m_alfredo": {
-      "name": "Ali-A",
-      "category": "outfits",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "bundle:dav2_character_budblossom": {
-      "name": "Розалинда",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_enchant": {
-      "name": "Знаки любви",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_dontsneeze": {
-      "name": "Smeeze",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_derbyswarm_keytar": {
-      "name": "Платиновая клавитара «Хроматика»",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:glider_trackwaver": {
-      "name": "Крылья валькирии Ангела",
-      "category": "gliders",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_creamdecoy": {
-      "name": "Комплект «Шахматный этюд»",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_tonicmailweb_mic": {
-      "name": "Бум-микрофон Роки",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_id_316_bigchuggus": {
-      "name": "Двойная порция",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_buttoncasecombcrater": {
-      "name": "Комплект «Гробовщик и Коди Роудс»",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:cid_197_athena_commando_f_biker": {
-      "name": "Фурия",
-      "category": "outfits",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "bundle:dav2_bundle_featured_danderclay": {
-      "name": "Комплект «Роковая Вдова и Кирико»",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_playfulaero": {
-      "name": "Моника",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_waitingroom": {
-      "name": "Image",
-      "category": "emotes",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:character_insightbawl": {
-      "name": "Санджи",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_id_493_nauticalpajamasmale": {
-      "name": "Синтепон",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_tonicmailyam": {
-      "name": "Rugahand",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:cid_620_athena_commando_l_bigchuggus": {
-      "name": "Нектарный крушитель",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_danderclay": {
-      "name": "Кирико",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_thornypoint": {
-      "name": "Судьбоносный клинок",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_beesknees": {
-      "name": "Гибкий флекс",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_feelunionmoo": {
-      "name": "Адский танец",
-      "category": "emotes",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:glider_tonicmailweb": {
-      "name": "Вертолёт Flacko",
-      "category": "gliders",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_brandcreed": {
-      "name": "Испытание воли",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_feelunionski": {
-      "name": "Ironmouse",
-      "category": "outfits",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:eid_toteyurt": {
-      "name": "Неотвратимость",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_boastjoint": {
-      "name": "Нами",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_id_801_alfredomale": {
-      "name": "Технологичный посох",
-      "category": "pickaxes",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:cid_680_athena_commando_m_streetrat": {
-      "name": "Нэдзуми",
-      "category": "outfits",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:character_rampcanal": {
-      "name": "Сон Чину",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_combcrater": {
-      "name": "Гробовщик",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_mattedecoy": {
-      "name": "Гарде!",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_hornedwretch": {
-      "name": "Комплект «Таинственные силы»",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_id_302_tourbus1h": {
-      "name": "Двойные катаны",
-      "category": "pickaxes",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:pickaxe_creamdecoy_mic": {
-      "name": "Королевский микрофон",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:cid_222_athena_commando_f_darkviking": {
-      "name": "Валькирия",
-      "category": "outfits",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:pickaxe_loosecreep": {
-      "name": "Импульсные ножи Трейсер",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:glider_rampcanal": {
-      "name": "Кайсел",
-      "category": "gliders",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_feelunionski": {
-      "name": "Плачь-плачь",
-      "category": "emotes",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:pickaxe_rookgeckorye_guitar": {
-      "name": "Гитара для тура",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_spartansmirk": {
-      "name": "Ночная снайперша",
-      "category": "outfits",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:character_swornsnout": {
-      "name": "Юно",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_cedarhaze": {
-      "name": "Сила любви",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_balletjumps": {
-      "name": "Балет",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_tonicmailweb": {
-      "name": "Вертолёт",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:glider_id_367_alfredomale": {
-      "name": "Плазменные крылья",
-      "category": "gliders",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:pickaxe_orinblitz": {
-      "name": "Фатальный меч",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_heatervilla": {
-      "name": "Огромный молот",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_character_skullarcana": {
-      "name": "Морана",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_toothgreek": {
-      "name": "Большеглазый посох",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_insightbawl": {
-      "name": "Кухонная утварь Санджи",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_partyjelly": {
-      "name": "Цианея",
-      "category": "outfits",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:pickaxe_boastjoint": {
-      "name": "Климатический посох",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_character_facetblom": {
-      "name": "Гэндзи",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:cid_475_athena_commando_m_multibot": {
-      "name": "Капитан команды роботов",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_firthangelshadow": {
-      "name": "Наёмник «Тени»",
-      "category": "outfits",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "bundle:dav2_character_skiffgrind": {
-      "name": "D.Va",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_tonicmail": {
-      "name": "Комплект A$AP Rocky",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:cid_931_athena_commando_m_nauticalpajamas_e": {
-      "name": "Лейтенант Лунатик",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_cedarhaze": {
-      "name": "Повышение уровня любви",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_rosejewel": {
-      "name": "Револезвие",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_toteyurt": {
-      "name": "Смерть («Кот в сапогах»)",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_crosswiper": {
-      "name": "Комплект «Стив Остин „Ледяная глыба“»",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_solvebade": {
-      "name": "Нацуки",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_heatervilla": {
-      "name": "Рамона",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_rampcanal": {
-      "name": "Призыв теней",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:cid_927_athena_commando_m_nauticalpajamas": {
-      "name": "Рядовой Сновидец",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_stridemice_bass": {
-      "name": "Пятиструнный бас",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_beepprime": {
-      "name": "Юри",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_rookgeckorod": {
-      "name": "Крылатая кирка",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_layers_bbz49": {
-      "name": "Морковный дэнс",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_tourbus": {
-      "name": "Комплект Ninja",
-      "category": "bundles",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:eid_jumpingjoy_wkpg4": {
-      "name": "I Like To Move It",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_lexablitz": {
-      "name": "Комплект «Элита Клятвенников»",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_sleepyduck": {
-      "name": "Банный пловец",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_stridemice": {
-      "name": "Комплект Daft Punk",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_tonicmailweb": {
-      "name": "Гроза улиц Flacko",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_buttoncase": {
-      "name": "Коди Роудс",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_danderclay": {
-      "name": "Кунай Кирико",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_feelunionmoo_mic": {
-      "name": "Микрофон тьмы Ironmouse",
-      "category": "pickaxes",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:glider_celerystitch": {
-      "name": "Гоинг Мерри",
-      "category": "gliders",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_crosswiper": {
-      "name": "Триумф «Ледяной глыбы»",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_rampcanal": {
-      "name": "Комплект Solo Leveling:ARISE",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_combcrater": {
-      "name": "Лопата Гробовщика",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_gummi": {
-      "name": "Комплект «Полип»",
-      "category": "bundles",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:eid_peonypizza": {
-      "name": "Miku Miku ni Shite Ageru♪",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_character_crosswiper": {
-      "name": "Стив Остин «Ледяная глыба»",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:pickaxe_id_020_keg": {
-      "name": "«Душа компании»",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_brandcreed": {
-      "name": "Ророноа Зоро",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:cid_519_athena_commando_m_raptorblackops": {
-      "name": "Стервятник",
-      "category": "outfits",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:eid_alfredo": {
-      "name": "Оки-диплодоки",
-      "category": "emotes",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "bundle:dav2_bundle_featured_trackwaver": {
-      "name": "Комплект Overwatch",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:cid_928_athena_commando_m_nauticalpajamas_b": {
-      "name": "Капитан Лежебока",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:cid_605_athena_commando_m_tourbus": {
-      "name": "Ninja",
-      "category": "outfits",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:eid_marinara": {
-      "name": "Добрый панк",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_moralkoreline": {
-      "name": "Наёмница Кора",
-      "category": "outfits",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:pickaxe_id_342_gummimale1h": {
-      "name": "Голотурии",
-      "category": "pickaxes",
-      "days_in_row": 1,
-      "is_new": true
-    },
-    "item:pickaxe_veiledseer": {
-      "name": "Клинок арбитра",
-      "category": "pickaxes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_shonestays": {
-      "name": "Роковая Вдова",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_character_veiledseer": {
-      "name": "Сигил",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_tonicmailyam": {
-      "name": "Бунт!",
-      "category": "emotes",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_bundle_featured_beepprime": {
-      "name": "Комплект Doki Doki Literature Club",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "bundle:dav2_character_orinblitz": {
-      "name": "Клятвенник Орин",
-      "category": "bundles",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:character_mattedecoy": {
-      "name": "Ферзь",
-      "category": "outfits",
-      "days_in_row": 2,
-      "is_new": false
-    },
-    "item:eid_highfashion": {
-      "name": "Раскованный танец",
-      "category": "emotes",
-      "days_in_row": 1,
-      "is_new": true
     }
   }
 }
