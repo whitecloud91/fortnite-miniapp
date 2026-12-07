@@ -1,1851 +1,2149 @@
+/* Fortnite Hub — Vanilla SPA Frontend (Zero Frameworks, 60 FPS Helio G99 & Desktop 16:10) */
 (() => {
   'use strict';
 
-  // -------------------------------------------------------------------------
-  // Telegram WebApp SDK & Safe CloudStorage Adapter
-  // -------------------------------------------------------------------------
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-  if (tg) {
-    try {
-      tg.ready();
-      tg.expand();
-      if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor('#0A0D16');
-      if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor('#0A0D16');
-    } catch (_) {}
-  }
 
-  function hapticSelection() {
-    try { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); } catch (_) {}
-  }
-  function hapticImpact(style = 'light') {
-    try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred(style); } catch (_) {}
-  }
+  const DEFAULT_RATES = {
+    updated: '',
+    USD_RUB: 92.0,
+    USD_TRY: 36.5,
+    TRY_RUB: 2.5205
+  };
 
-  const STORAGE_PREFIX = 'fnhub_v5_';
-  function hasCloudStorage() {
-    return Boolean(tg && tg.CloudStorage && typeof tg.CloudStorage.getItem === 'function');
-  }
-  function storageGet(key) {
-    return new Promise((resolve) => {
-      const fullKey = STORAGE_PREFIX + key;
-      if (hasCloudStorage()) {
-        try {
-          tg.CloudStorage.getItem(fullKey, (err, val) => {
-            if (!err && val) return resolve(val);
-            resolve(localStorage.getItem(fullKey));
-          });
-          return;
-        } catch (_) {}
-      }
-      resolve(localStorage.getItem(fullKey));
-    });
-  }
-  function storageSet(key, value) {
-    const fullKey = STORAGE_PREFIX + key;
-    try { localStorage.setItem(fullKey, value); } catch (_) {}
-    if (hasCloudStorage()) {
-      try { tg.CloudStorage.setItem(fullKey, value, () => {}); } catch (_) {}
+  const BUILTIN_SELLERS = [
+    {
+      id: 'turkey_official',
+      name: 'Турция оф. (TRY)',
+      currency: 'TRY',
+      builtin: true,
+      packs: { 1000: 199.99, 2800: 499.99, 5000: 799.99, 13500: 1999.99 },
+      crew: 249.99,
+      gift100: 20.0
+    },
+    {
+      id: 'tg_bot',
+      name: 'Telegram-бот (₽)',
+      currency: 'RUB',
+      builtin: true,
+      packs: { 1000: 690, 2800: 1750, 5000: 2790, 13500: 6590 },
+      crew: 790,
+      gift100: 55
+    },
+    {
+      id: 'funpay',
+      name: 'FunPay (₽)',
+      currency: 'RUB',
+      builtin: true,
+      packs: { 1000: 650, 2800: 1650, 5000: 2650, 13500: 6200 },
+      crew: 720,
+      gift100: 49
     }
-  }
-  async function saveChunkedArray(baseKey, arr) {
-    const raw = JSON.stringify(arr);
-    const CHUNK = 3500;
-    const count = Math.max(1, Math.ceil(raw.length / CHUNK));
-    storageSet(`${baseKey}_n`, String(count));
-    for (let i = 0; i < count; i++) {
-      storageSet(`${baseKey}_${i}`, raw.slice(i * CHUNK, (i + 1) * CHUNK));
-    }
-  }
-  async function loadChunkedArray(baseKey) {
-    const nStr = await storageGet(`${baseKey}_n`);
-    const count = parseInt(nStr || '0', 10);
-    if (!count || count < 1) return [];
-    const parts = [];
-    for (let i = 0; i < count; i++) {
-      parts.push((await storageGet(`${baseKey}_${i}`)) || '');
-    }
-    try {
-      const parsed = JSON.parse(parts.join(''));
-      return Array.isArray(parsed) ? parsed : [];
-    } catch (_) {
-      return [];
-    }
-  }
-
-  // -------------------------------------------------------------------------
-  // Constants
-  // -------------------------------------------------------------------------
-  const VBUCK_ICON = 'https://fortnite-api.com/images/vbuck.png';
-
-  const CORE_TABS = [
-    { key: 'new_today', label: '🔥 Новинки', isNewTab: true },
-    { key: 'bundles', label: '📦 Наборы' },
-    { key: 'outfits', label: '👕 Скины' },
-    { key: 'emotes', label: '💃 Эмоции' },
-    { key: 'pickaxes', label: '⛏ Кирки' },
-    { key: 'gliders', label: '🪂 Дельтапланы' },
-  ];
-  const EXTRA_TABS = [
-    { key: 'kicks', label: '👟 Обувь' },
-    { key: 'cars', label: '🚗 Транспорт' },
-    { key: 'tracks', label: '🎵 Треки' },
   ];
 
-  const CATEGORY_SECTIONS = [
-    { key: 'bundles', label: '📦 Наборы', newLabel: '📦 НАБОРЫ (НОВИНКИ)' },
-    { key: 'outfits', label: '👕 Скины', newLabel: '👕 СКИНЫ (НОВИНКИ)' },
-    { key: 'emotes', label: '💃 Эмоции', newLabel: '💃 ЭМОЦИИ (НОВИНКИ)' },
-    { key: 'pickaxes', label: '⛏ Кирки', newLabel: '⛏ КИРКИ (НОВИНКИ)' },
-    { key: 'gliders', label: '🪂 Дельтапланы', newLabel: '🪂 ДЕЛЬТАПЛАНЫ (НОВИНКИ)' },
+  // Canonical list of Battle Pass seasons from Г1С2 through Г7С1
+  const CANONICAL_BP_SEASONS = [
+    'Г1С2', 'Г1С3', 'Г1С4', 'Г1С5', 'Г1С6', 'Г1С7', 'Г1С8', 'Г1С9', 'Г1С10',
+    'Г2С1', 'Г2С2', 'Г2С3', 'Г2С4', 'Г2С5', 'Г2С6', 'Г2С7', 'Г2С8',
+    'Г3С1', 'Г3С2', 'Г3С3', 'Г3С4',
+    'Г4С1', 'Г4С2', 'Г4С3', 'Г4С4', 'OG С1',
+    'Г5С1', 'Г5С2', 'Г5С3', 'Г5С4', 'Г2 Ремикс',
+    'Г6С1', 'Г6С2', 'Г6С3', 'Г6С4',
+    'Г7С1'
   ];
 
-  const CODE_TO_LABEL = { o: 'Скин', e: 'Эмоция', p: 'Кирка', g: 'Дельтаплан' };
+  const RARITY_FALLBACK_PRICE = {
+    legendary: 2000,
+    epic: 1500,
+    rare: 1200,
+    uncommon: 800,
+    marvel: 1500,
+    dc: 1500,
+    starwars: 1500,
+    icon: 1500,
+    gaming: 1500,
+    dark: 1500,
+    frozen: 1500,
+    lava: 1500,
+    shadow: 1500,
+    slurp: 1500
+  };
 
-  const DEFAULT_SELLERS = [
-    { id: 'turkey_official', name: 'Турция (оф. TRY)', url: '', p1000: 520, p2800: 1320, p5000: 2090, p13500: 5220, crew: 520, giftPer100: 42 },
-    { id: 'tg_shop_bot', name: 'Telegram-бот (подарки)', url: 'https://t.me/', p1000: 650, p2800: 1650, p5000: 2650, p13500: 6400, crew: 690, giftPer100: 38 },
-    { id: 'funpay_seller', name: 'FunPay продавец', url: 'https://funpay.com/', p1000: 620, p2800: 1590, p5000: 2550, p13500: 6150, crew: 650, giftPer100: 36 },
-  ];
+  const TYPE_LABELS = {
+    bundle: 'Набор',
+    outfit: 'Скин',
+    emote: 'Эмоция',
+    pickaxe: 'Кирка',
+    glider: 'Дельтаплан',
+    backpack: 'Рюкзак',
+    wrap: 'Обёртка',
+    kicks: 'Обувь',
+    car: 'Транспорт',
+    track: 'Джем-трек',
+    other: 'Предмет'
+  };
 
-  // -------------------------------------------------------------------------
-  // App State
-  // -------------------------------------------------------------------------
+  const SRC_LABELS = {
+    shop: 'Магазин',
+    bp: 'БП',
+    crew: 'Отряд',
+    pack: 'Пак',
+    excl: 'Экскл.'
+  };
+
   const state = {
-    view: 'shop',
-    morePane: 'upcoming',
-    shopMode: 'ingame', // 'ingame' (1:1 like game!) | 'categories'
-    data: null,
+    activeTab: 'shop',
+    shopMode: 'ingame',       // 'ingame' | 'category'
+    activeCategory: 'new',
+    categorySort: 'rarity',   // 'rarity' | 'price'
+    newOnly: false,
+    showExtras: false,
+    shopSearch: '',
+
+    shopData: null,
     shopById: new Map(),
-    rates: { try_to_rub: 2.75, usd_to_rub: 96, usd_to_try: 35, source: 'default' },
+    rates: { ...DEFAULT_RATES },
     cosmeticsIndex: null,
-    cosmeticsMeta: { bp_seasons: [] },
-    cosmeticsMap: new Map(),
+    cosmeticsById: new Map(),
     upcomingData: null,
-    archiveIndex: null,
-    archiveDaysCache: new Map(),
-    activeArchiveDate: null,
-    statsLoadedOnce: false,
-    // Shop UI
-    activeTab: 'new_today',
-    sortMode: 'rarity_price',
-    searchQuery: '',
-    onlyNew: false,
-    showExtras: false, // Kicks / Cars / Tracks hidden by default!
-    grid2x: false,
-    openItem: null,
-    // Locker UI
-    lockerMode: 'owned',
-    lockerQuery: '',
-    lockerCat: 'all',
-    lockerSource: 'all',
+    archiveDates: [],
+    archiveCache: new Map(),
+    activeArchiveDate: '',
+
+    // User persisted data
+    cart: [],                 // [{ id, name, final_price, tile, fallback_icon }]
+    locker: new Set(),        // Set of cosmetic IDs (lowercase normalized keys kept in lockerLower too)
+    wishlist: [],             // [{ id, name, image, fngg_id, rarity }]
+    customSellers: [],
+    selectedSellerId: 'turkey_official',
+    cartBalance: 0,
+    cartOwnedDiscount: 0,
+    cartIncludeCrew: false,
+    statsConfig: { nick: '', apiKey: '' },
+    statsCache: null,
+
+    // Locker UI state
+    lockerQuickMark: false,
+    lockerOnlyOwned: false,
     lockerFiltered: [],
     lockerRenderedCount: 0,
-    // Persisted
-    cart: [],
-    wishlist: {},
-    lockerSet: new Set(),
-    prefs: {
-      balance: 0,
-      discount: 0,
-      useCrew: false,
-      activeSellerId: 'turkey_official',
-      customTryToRub: null,
-      sellers: JSON.parse(JSON.stringify(DEFAULT_SELLERS)),
-      statsApiKey: '',
-      lastNick: '',
-    },
+    lockerObserver: null
   };
 
-  // -------------------------------------------------------------------------
-  // DOM Cache
-  // -------------------------------------------------------------------------
   const $ = (id) => document.getElementById(id);
-  const els = {
-    shopDate: $('shop-date'),
-    totalBadge: $('total-badge'),
-    liveCountdown: $('live-countdown'),
-    gridToggleBtn: $('grid-toggle-btn'),
-    shopControls: $('shop-controls'),
-    searchInput: $('search-input'),
-    searchClear: $('search-clear'),
-    onlyNewCheckbox: $('only-new-checkbox'),
-    showExtrasCheckbox: $('show-extras-checkbox'),
-    modeIngameBtn: $('mode-ingame-btn'),
-    modeCatsBtn: $('mode-cats-btn'),
-    sortPillsWrap: $('sort-pills-wrap'),
-    sortRarityBtn: $('sort-rarity-btn'),
-    sortPriceBtn: $('sort-price-btn'),
-    tabsBar: $('tabs-bar'),
-    tabsScroll: $('tabs-scroll'),
-    wishlistShopBanner: $('wishlist-shop-banner'),
-    loadingState: $('loading-state'),
-    errorState: $('error-state'),
-    errorMessage: $('error-message'),
-    retryBtn: $('retry-btn'),
-    emptyState: $('empty-state'),
-    catalogRoot: $('catalog-root'),
-    // Cart
-    cartCountTitle: $('cart-count-title'),
-    cartItemsList: $('cart-items-list'),
-    calcBalance: $('calc-balance'),
-    calcDiscount: $('calc-discount'),
-    calcSeller: $('calc-seller'),
-    calcCrew: $('calc-crew'),
-    calcSummary: $('calc-summary'),
-    cartShareBtn: $('cart-share-btn'),
-    cartClearBtn: $('cart-clear-btn'),
-    // Locker
-    lockerStats: $('locker-stats'),
-    lockerBreakdown: $('locker-breakdown'),
-    bpSeasonSelect: $('bp-season-select'),
-    bpSeasonAddBtn: $('bp-season-add-btn'),
-    lockerTabOwned: $('locker-tab-owned'),
-    lockerTabBrowse: $('locker-tab-browse'),
-    lockerSearch: $('locker-search'),
-    lockerCatFilter: $('locker-cat-filter'),
-    lockerSourceFilter: $('locker-source-filter'),
-    lockerLoading: $('locker-loading'),
-    lockerGrid: $('locker-grid'),
-    lockerSentinel: $('locker-sentinel'),
-    lockerExportBtn: $('locker-export-btn'),
-    // Wishlist
-    wishTodayHits: $('wish-today-hits'),
-    wishCountTitle: $('wish-count-title'),
-    wishList: $('wish-list'),
-    wishShareBtn: $('wish-share-btn'),
-    wishExportSniperBtn: $('wish-export-sniper-btn'),
-    wishAddFromBaseBtn: $('wish-add-from-base-btn'),
-    // More
-    upcomingMeta: $('upcoming-meta'),
-    upcomingGrid: $('upcoming-grid'),
-    archiveDays: $('archive-days'),
-    archiveContent: $('archive-content'),
-    statsNick: $('stats-nick'),
-    statsKey: $('stats-key'),
-    statsFetchBtn: $('stats-fetch-btn'),
-    statsResult: $('stats-result'),
-    fxMeta: $('fx-meta'),
-    fxTryRub: $('fx-try-rub'),
-    fxResetBtn: $('fx-reset-btn'),
-    sellersList: $('sellers-list'),
-    sellerAddBtn: $('seller-add-btn'),
-    backupExportBtn: $('backup-export-btn'),
-    backupImportInput: $('backup-import-input'),
-    // Toast & Modal
-    toast: $('toast'),
-    modal: $('item-modal'),
-    modalBackdrop: $('modal-backdrop'),
-    modalClose: $('modal-close'),
-    modalArtWrap: $('modal-art-wrap'),
-    modalImg: $('modal-img'),
-    modalBadge: $('modal-badge'),
-    modalVideoBtn: $('modal-video-btn'),
-    modalVideoBox: $('modal-video-box'),
-    modalRarityPill: $('modal-rarity-pill'),
-    modalCategoryPill: $('modal-category-pill'),
-    modalOutPill: $('modal-out-pill'),
-    modalTitle: $('modal-title'),
-    modalTitleEn: $('modal-title-en'),
-    modalSet: $('modal-set'),
-    modalCartBtn: $('modal-cart-btn'),
-    modalWishBtn: $('modal-wish-btn'),
-    modalLockerBtn: $('modal-locker-btn'),
-    modalPrice: $('modal-price'),
-    modalRegularPrice: $('modal-regular-price'),
-    modalFiatEst: $('modal-fiat-est'),
-    modalOwnedNote: $('modal-owned-note'),
-    modalDescRu: $('modal-desc-ru'),
-    modalDescEn: $('modal-desc-en'),
-    modalFirstRelease: $('modal-first-release'),
-    modalDaysAbsent: $('modal-days-absent'),
-    modalDaysRow: $('modal-days-row'),
-    modalAppearances: $('modal-appearances'),
-    modalInsideSection: $('modal-inside-section'),
-    modalInsideList: $('modal-inside-list'),
-  };
 
-  // -------------------------------------------------------------------------
-  // Live Shop Countdown Timer (to 00:00 UTC / 03:00 MSK)
-  // -------------------------------------------------------------------------
-  function updateLiveCountdown() {
-    const now = new Date();
-    const nextReset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0));
-    const diffSec = Math.max(0, Math.floor((nextReset.getTime() - now.getTime()) / 1000));
-    const h = String(Math.floor(diffSec / 3600)).padStart(2, '0');
-    const m = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
-    const s = String(diffSec % 60).padStart(2, '0');
-    els.liveCountdown.textContent = `⏱ ${h}:${m}:${s}`;
-  }
-  updateLiveCountdown();
-  setInterval(updateLiveCountdown, 1000);
-
-  // -------------------------------------------------------------------------
-  // Utilities
-  // -------------------------------------------------------------------------
-  function fmtNum(num) {
-    return String(Math.round(num || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  function escHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
-  function formatDateRu(isoDate) {
-    if (!isoDate) return '—';
-    const parts = isoDate.slice(0, 10).split('-');
-    return parts.length === 3 ? `${parts[2]}.${parts[1]}.${parts[0]}` : isoDate;
-  }
-
-  function pluralDays(n) {
-    const abs = Math.abs(n);
-    const m100 = abs % 100;
-    const m10 = abs % 10;
-    if (m100 >= 11 && m100 <= 14) return `${n} дн.`;
-    if (m10 === 1) return `${n} день`;
-    if (m10 >= 2 && m10 <= 4) return `${n} дня`;
-    return `${n} дн.`;
-  }
-
-  function formatIndexPrice(price, flag) {
-    if (flag === 'bp') return 'БП';
-    if (flag === 'crew') return 'Отряд';
-    if (flag === 'pack') return 'Пак';
-    if (flag === 'excl') return 'Экскл.';
-    if (!price || price <= 0) return '—';
-    return flag === 1 ? `${fmtNum(price)} V` : `~${fmtNum(price)} V`;
+  function fmtNum(n) {
+    return Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   }
 
   let toastTimer = null;
   function showToast(msg) {
-    els.toast.textContent = msg;
-    els.toast.classList.remove('hidden');
+    const el = $('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => els.toast.classList.add('hidden'), 2200);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
   }
 
-  function downloadJson(filename, obj) {
-    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // ---------------------------------------------------------------------------
+  // Persistent Storage (localStorage + Telegram CloudStorage with auto-chunking)
+  // ---------------------------------------------------------------------------
+
+  const LS_PREFIX = 'fnhub_v1_';
+
+  function lsRead(key, fallback) {
+    try {
+      const raw = localStorage.getItem(LS_PREFIX + key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function lsWrite(key, val) {
+    try {
+      localStorage.setItem(LS_PREFIX + key, JSON.stringify(val));
+    } catch (_) {
+      // Ignore quota errors on restricted WebViews
+    }
+  }
+
+  function cloudSetChunked(baseKey, strVal) {
+    if (!tg || !tg.CloudStorage) return;
+    const chunkSize = 3600;
+    const total = Math.max(1, Math.ceil(strVal.length / chunkSize));
+    tg.CloudStorage.setItem(baseKey + '_n', String(total));
+    for (let i = 0; i < total; i++) {
+      tg.CloudStorage.setItem(baseKey + '_' + i, strVal.slice(i * chunkSize, (i + 1) * chunkSize));
+    }
+  }
+
+  function cloudGetChunked(baseKey) {
+    return new Promise((resolve) => {
+      if (!tg || !tg.CloudStorage) {
+        resolve(null);
+        return;
+      }
+      tg.CloudStorage.getItem(baseKey + '_n', (err, countStr) => {
+        if (err || !countStr) {
+          resolve(null);
+          return;
+        }
+        const total = parseInt(countStr, 10);
+        if (!total || total < 1 || total > 30) {
+          resolve(null);
+          return;
+        }
+        const keys = [];
+        for (let i = 0; i < total; i++) keys.push(baseKey + '_' + i);
+        tg.CloudStorage.getItems(keys, (err2, map) => {
+          if (err2 || !map) {
+            resolve(null);
+            return;
+          }
+          let joined = '';
+          for (let i = 0; i < total; i++) {
+            joined += map[baseKey + '_' + i] || '';
+          }
+          resolve(joined || null);
+        });
+      });
+    });
+  }
+
+  function saveUserState() {
+    lsWrite('cart', state.cart);
+    lsWrite('locker', Array.from(state.locker));
+    lsWrite('wishlist', state.wishlist);
+    lsWrite('customSellers', state.customSellers);
+    lsWrite('prefs', {
+      selectedSellerId: state.selectedSellerId,
+      cartBalance: state.cartBalance,
+      cartOwnedDiscount: state.cartOwnedDiscount,
+      cartIncludeCrew: state.cartIncludeCrew
+    });
+    lsWrite('statsConfig', state.statsConfig);
+
+    // Sync key personal datasets to Telegram CloudStorage
+    if (tg && tg.CloudStorage) {
+      cloudSetChunked('fn_locker', JSON.stringify(Array.from(state.locker)));
+      cloudSetChunked('fn_wish', JSON.stringify(state.wishlist));
+      tg.CloudStorage.setItem('fn_stats', JSON.stringify(state.statsConfig));
+      tg.CloudStorage.setItem('fn_sellers', JSON.stringify(state.customSellers));
+    }
+  }
+
+  async function loadUserState() {
+    state.cart = lsRead('cart', []);
+    state.locker = new Set(lsRead('locker', []));
+    state.wishlist = lsRead('wishlist', []);
+    state.customSellers = lsRead('customSellers', []);
+    const prefs = lsRead('prefs', {});
+    state.selectedSellerId = prefs.selectedSellerId || 'turkey_official';
+    state.cartBalance = Number(prefs.cartBalance) || 0;
+    state.cartOwnedDiscount = Number(prefs.cartOwnedDiscount) || 0;
+    state.cartIncludeCrew = Boolean(prefs.cartIncludeCrew);
+    state.statsConfig = lsRead('statsConfig', { nick: '', apiKey: '' });
+
+    // Merge from Telegram CloudStorage if available
+    if (tg && tg.CloudStorage) {
+      try {
+        const [cloudLocker, cloudWish] = await Promise.all([
+          cloudGetChunked('fn_locker'),
+          cloudGetChunked('fn_wish')
+        ]);
+        if (cloudLocker) {
+          const arr = JSON.parse(cloudLocker);
+          if (Array.isArray(arr) && arr.length >= state.locker.size) {
+            state.locker = new Set(arr);
+            lsWrite('locker', arr);
+          }
+        }
+        if (cloudWish) {
+          const arr = JSON.parse(cloudWish);
+          if (Array.isArray(arr) && arr.length >= state.wishlist.length) {
+            state.wishlist = arr;
+            lsWrite('wishlist', arr);
+          }
+        }
+        await new Promise((resolve) => {
+          tg.CloudStorage.getItems(['fn_stats', 'fn_sellers'], (err, vals) => {
+            if (!err && vals) {
+              if (vals.fn_stats) {
+                try {
+                  const sc = JSON.parse(vals.fn_stats);
+                  if (sc && sc.nick) {
+                    state.statsConfig = sc;
+                    lsWrite('statsConfig', sc);
+                  }
+                } catch (_) {}
+              }
+              if (vals.fn_sellers) {
+                try {
+                  const cs = JSON.parse(vals.fn_sellers);
+                  if (Array.isArray(cs) && cs.length > state.customSellers.length) {
+                    state.customSellers = cs;
+                    lsWrite('customSellers', cs);
+                  }
+                } catch (_) {}
+              }
+            }
+            resolve();
+          });
+        });
+      } catch (_) {}
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Live Shop Countdown Timer (00:00 UTC / 03:00 MSK)
+  // ---------------------------------------------------------------------------
+
+  function startCountdownTimer() {
+    const el = $('shopTimer');
+    if (!el) return;
+    function tick() {
+      const now = new Date();
+      const nextReset = Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate() + 1,
+        0, 0, 0
+      );
+      const diffSec = Math.max(0, Math.floor((nextReset - now.getTime()) / 1000));
+      const hh = String(Math.floor(diffSec / 3600)).padStart(2, '0');
+      const mm = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
+      const ss = String(diffSec % 60).padStart(2, '0');
+      el.textContent = `${hh}:${mm}:${ss}`;
+    }
+    tick();
+    setInterval(tick, 1000);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Seller Helpers & Exact DP V-Bucks Optimizer
+  // ---------------------------------------------------------------------------
+
+  function getAllSellers() {
+    return [...BUILTIN_SELLERS, ...state.customSellers];
   }
 
   function getActiveSeller() {
-    const list = state.prefs.sellers && state.prefs.sellers.length ? state.prefs.sellers : DEFAULT_SELLERS;
-    return list.find((s) => s.id === state.prefs.activeSellerId) || list[0];
+    const all = getAllSellers();
+    return all.find((s) => s.id === state.selectedSellerId) || all[0];
   }
 
-  function getTryToRub() {
-    return state.prefs.customTryToRub > 0 ? state.prefs.customTryToRub : (state.rates.try_to_rub || 2.75);
-  }
-
-  function isItemOwned(item) {
-    if (item.cosmetic_ids && item.cosmetic_ids.length > 0) {
-      return item.cosmetic_ids.every((cid) => state.lockerSet.has(cid));
+  function sellerPriceToRub(amount, currency) {
+    const val = Number(amount) || 0;
+    if (currency === 'TRY') {
+      return val * (state.rates.TRY_RUB || DEFAULT_RATES.TRY_RUB);
     }
-    return Boolean(item.cosmetic_id && state.lockerSet.has(item.cosmetic_id));
+    return val;
   }
 
-  function countOwnedInside(item) {
-    const ids = item.cosmetic_ids || [];
-    let c = 0;
-    for (const id of ids) if (state.lockerSet.has(id)) c++;
-    return c;
+  function rubToTry(rub) {
+    const rate = state.rates.TRY_RUB || DEFAULT_RATES.TRY_RUB;
+    return rate > 0 ? rub / rate : 0;
   }
 
-  function getWishKey(item) {
-    return item.cosmetic_id || item.id;
-  }
-
-  function isItemWished(item) {
-    if (state.wishlist[item.id] || (item.cosmetic_id && state.wishlist[item.cosmetic_id])) return true;
-    if (item.cosmetic_ids) {
-      for (const cid of item.cosmetic_ids) if (state.wishlist[cid]) return true;
+  /**
+   * Exact Dynamic Programming optimizer for V-Bucks packs (1000 / 2800 / 5000 / 13500).
+   * Minimizes total RUB cost to cover >= neededV V-Bucks.
+   * When includeCrew is true, evaluates pure packs vs (1x Crew +1000V + optimal remaining packs)
+   * and picks the strictly cheaper option.
+   */
+  function solveDpPacksPure(neededV, packsRub) {
+    if (neededV <= 0) {
+      return {
+        totalRub: 0,
+        totalV: 0,
+        leftoverV: 0,
+        counts: { 1000: 0, 2800: 0, 5000: 0, 13500: 0 }
+      };
     }
-    return false;
-  }
 
-  // -------------------------------------------------------------------------
-  // Exact Minimum-Cost V-Bucks Pack Optimizer (Dynamic Programming)
-  // -------------------------------------------------------------------------
-  function optimizeVBucksPacks(deficit, seller, allowCrew) {
-    if (deficit <= 0) return { totalRub: 0, totalV: 0, leftover: 0, counts: {}, usedCrew: false };
-    const packs = [
-      { v: 1000, cost: Number(seller.p1000) || 520, label: '1 000 V' },
-      { v: 2800, cost: Number(seller.p2800) || 1320, label: '2 800 V' },
-      { v: 5000, cost: Number(seller.p5000) || 2090, label: '5 000 V' },
-      { v: 13500, cost: Number(seller.p13500) || 5220, label: '13 500 V' },
-    ];
-    const step = 100;
-    const needUnits = Math.ceil(deficit / step);
-    const maxPackUnits = 135;
+    const packDefs = [
+      { v: 1000, u: 10, cost: Number(packsRub[1000]) || 0 },
+      { v: 2800, u: 28, cost: Number(packsRub[2800]) || 0 },
+      { v: 5000, u: 50, cost: Number(packsRub[5000]) || 0 },
+      { v: 13500, u: 135, cost: Number(packsRub[13500]) || 0 }
+    ].filter((p) => p.cost > 0);
 
-    function solveStandard(targetUnits) {
-      if (targetUnits <= 0) return { cost: 0, units: 0, counts: {} };
-      const dp = new Float64Array(targetUnits + maxPackUnits + 1);
-      dp.fill(Infinity);
-      const prevPack = new Int8Array(dp.length);
-      prevPack.fill(-1);
-      dp[0] = 0;
+    const needUnits = Math.ceil(neededV / 100);
+    const maxU = needUnits + 135;
+    const INF = 1e15;
+    const dp = new Float64Array(maxU + 1);
+    const parentPack = new Int8Array(maxU + 1);
+    dp.fill(INF);
+    parentPack.fill(-1);
+    dp[0] = 0;
 
-      for (let u = 0; u < targetUnits; u++) {
-        if (dp[u] === Infinity) continue;
-        for (let i = 0; i < packs.length; i++) {
-          const nu = u + Math.round(packs[i].v / step);
-          if (nu < dp.length) {
-            const nc = dp[u] + packs[i].cost;
-            if (nc < dp[nu]) {
-              dp[nu] = nc;
-              prevPack[nu] = i;
-            }
-          }
+    for (let u = 0; u <= maxU; u++) {
+      if (dp[u] >= INF) continue;
+      for (let pi = 0; pi < packDefs.length; pi++) {
+        const nextU = u + packDefs[pi].u;
+        if (nextU > maxU) continue;
+        const cand = dp[u] + packDefs[pi].cost;
+        if (cand + 1e-6 < dp[nextU]) {
+          dp[nextU] = cand;
+          parentPack[nextU] = pi;
         }
       }
-      let bestU = targetUnits;
-      let bestCost = Infinity;
-      for (let u = targetUnits; u < dp.length; u++) {
-        if (dp[u] < bestCost) {
-          bestCost = dp[u];
-          bestU = u;
-        }
+    }
+
+    let bestU = -1;
+    let bestCost = INF;
+    for (let u = needUnits; u <= maxU; u++) {
+      // Strictly lower cost wins; if equal cost within 0.01 RUB, prefer higher leftover V-Bucks
+      if (dp[u] + 1e-4 < bestCost || (Math.abs(dp[u] - bestCost) <= 1e-4 && u > bestU)) {
+        bestCost = dp[u];
+        bestU = u;
       }
-      const counts = {};
+    }
+
+    const counts = { 1000: 0, 2800: 0, 5000: 0, 13500: 0 };
+    if (bestU > 0) {
       let cur = bestU;
-      while (cur > 0 && prevPack[cur] !== -1) {
-        const pk = packs[prevPack[cur]];
-        counts[pk.label] = (counts[pk.label] || 0) + 1;
-        cur -= Math.round(pk.v / step);
-      }
-      return { cost: bestCost, units: bestU, counts };
-    }
-
-    let best = solveStandard(needUnits);
-    let usedCrew = false;
-    if (allowCrew && Number(seller.crew) > 0) {
-      const remUnits = Math.max(0, needUnits - 10);
-      const withCrew = solveStandard(remUnits);
-      const totalWithCrew = withCrew.cost + Number(seller.crew);
-      if (totalWithCrew < best.cost) {
-        best = { cost: totalWithCrew, units: withCrew.units + 10, counts: { 'Отряд Fortnite (1 000 V)': 1, ...withCrew.counts } };
-        usedCrew = true;
+      while (cur > 0 && parentPack[cur] !== -1) {
+        const p = packDefs[parentPack[cur]];
+        counts[p.v] += 1;
+        cur -= p.u;
       }
     }
-    const totalV = best.units * step;
-    return { totalRub: Math.round(best.cost), totalV, leftover: Math.max(0, totalV - deficit), counts: best.counts, usedCrew };
-  }
 
-  // -------------------------------------------------------------------------
-  // Persistence
-  // -------------------------------------------------------------------------
-  async function loadUserState() {
-    try {
-      const [cartRaw, wishRaw, prefsRaw, lockerArr] = await Promise.all([
-        storageGet('cart'),
-        storageGet('wishlist'),
-        storageGet('prefs'),
-        loadChunkedArray('locker'),
-      ]);
-      if (cartRaw) {
-        const p = JSON.parse(cartRaw);
-        if (Array.isArray(p)) state.cart = p;
-      }
-      if (wishRaw) {
-        const p = JSON.parse(wishRaw);
-        if (p && typeof p === 'object') state.wishlist = p;
-      }
-      if (prefsRaw) {
-        const p = JSON.parse(prefsRaw);
-        if (p && typeof p === 'object') {
-          state.prefs = { ...state.prefs, ...p };
-          if (!Array.isArray(state.prefs.sellers) || !state.prefs.sellers.length) {
-            state.prefs.sellers = JSON.parse(JSON.stringify(DEFAULT_SELLERS));
-          }
-        }
-      }
-      state.lockerSet = new Set(lockerArr);
-    } catch (_) {}
-
-    els.calcBalance.value = String(state.prefs.balance || 0);
-    els.calcDiscount.value = String(state.prefs.discount || 0);
-    els.calcCrew.checked = Boolean(state.prefs.useCrew);
-    els.statsKey.value = state.prefs.statsApiKey || '';
-    els.statsNick.value = state.prefs.lastNick || '';
-    updateNavBadges();
-  }
-
-  function persistCart() { storageSet('cart', JSON.stringify(state.cart)); updateNavBadges(); }
-  function persistWishlist() { storageSet('wishlist', JSON.stringify(state.wishlist)); updateNavBadges(); }
-  function persistLocker() { saveChunkedArray('locker', Array.from(state.lockerSet)); updateNavBadges(); }
-  function persistPrefs() { storageSet('prefs', JSON.stringify(state.prefs)); }
-
-  function updateNavBadges() {
-    const counts = { cart: state.cart.length, locker: state.lockerSet.size, wishlist: Object.keys(state.wishlist).length };
-    document.querySelectorAll('[data-badge]').forEach((el) => {
-      const c = counts[el.dataset.badge] || 0;
-      el.textContent = String(c);
-      el.classList.toggle('hidden', c <= 0);
-    });
-  }
-
-  // -------------------------------------------------------------------------
-  // Navigation
-  // -------------------------------------------------------------------------
-  function switchView(viewName) {
-    state.view = viewName;
-    hapticSelection();
-
-    document.querySelectorAll('.app-view').forEach((sec) => {
-      sec.classList.toggle('hidden', sec.id !== `view-${viewName}`);
-    });
-    document.querySelectorAll('[data-view]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.view === viewName);
-    });
-
-    els.shopControls.classList.toggle('hidden', viewName !== 'shop');
-    els.gridToggleBtn.classList.toggle('hidden', viewName !== 'shop');
-
-    if (viewName === 'cart') {
-      ensureRatesLoaded().then(renderCartView);
-    } else if (viewName === 'locker') {
-      Promise.all([ensureRatesLoaded(), ensureCosmeticsIndexLoaded()]).then(renderLockerView);
-    } else if (viewName === 'wishlist') {
-      renderWishlistView();
-    } else if (viewName === 'more') {
-      switchMorePane(state.morePane);
-    }
-  }
-
-  function switchMorePane(pane) {
-    state.morePane = pane;
-    document.querySelectorAll('[data-more]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.more === pane);
-    });
-    document.querySelectorAll('.more-pane').forEach((p) => {
-      p.classList.toggle('hidden', p.id !== `more-${pane}`);
-    });
-    if (pane === 'upcoming') loadUpcomingData();
-    else if (pane === 'archive') loadArchiveIndex();
-    else if (pane === 'stats') {
-      if (!state.statsLoadedOnce && state.prefs.lastNick && state.prefs.statsApiKey) {
-        fetchPublicStats();
-      }
-    } else if (pane === 'settings') {
-      ensureRatesLoaded().then(renderSettingsView);
-    }
-  }
-
-  // -------------------------------------------------------------------------
-  // Lazy Data Loaders
-  // -------------------------------------------------------------------------
-  let ratesPromise = null;
-  function ensureRatesLoaded() {
-    if (ratesPromise) return ratesPromise;
-    ratesPromise = fetch(`./rates.json?v=${Date.now()}`, { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d && d.try_to_rub) state.rates = d; return state.rates; })
-      .catch(() => state.rates);
-    return ratesPromise;
-  }
-
-  let cosmeticsPromise = null;
-  function ensureCosmeticsIndexLoaded() {
-    if (state.cosmeticsIndex) return Promise.resolve(state.cosmeticsIndex);
-    if (cosmeticsPromise) return cosmeticsPromise;
-    els.lockerLoading.classList.remove('hidden');
-    cosmeticsPromise = fetch(`./cosmetics_index.json?v=${Date.now()}`)
-      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-      .then((data) => {
-        state.cosmeticsIndex = data.rows || [];
-        state.cosmeticsMeta = { bp_seasons: data.bp_seasons || [] };
-        state.cosmeticsMap.clear();
-        for (const row of state.cosmeticsIndex) state.cosmeticsMap.set(row[0], row);
-        populateBpSeasonsSelect();
-        els.lockerLoading.classList.add('hidden');
-        return state.cosmeticsIndex;
-      })
-      .catch(() => {
-        els.lockerLoading.classList.add('hidden');
-        state.cosmeticsIndex = [];
-        return [];
-      });
-    return cosmeticsPromise;
-  }
-
-  // -------------------------------------------------------------------------
-  // VIEW 1: SHOP (In-Game Sections + Category Mode)
-  // -------------------------------------------------------------------------
-  function matchesSearch(item, q) {
-    if (!q) return true;
-    const hay = [
-      item.name, item.name_en, item.series_name, item.rarity_name,
-      item.set_name, item.set_name_en, item.description,
-      ...(item.items_inside || []).map((s) => `${s.name} ${s.name_en || ''}`),
-    ].filter(Boolean).join(' ').toLowerCase();
-    return hay.includes(q);
-  }
-
-  function filterAndOrder(items, requireNew = false) {
-    const q = state.searchQuery.trim().toLowerCase();
-    const filtered = items.filter((item) => {
-      if (!state.showExtras && item.is_extra) return false;
-      if ((requireNew || state.onlyNew) && !item.is_new) return false;
-      if (q && !matchesSearch(item, q)) return false;
-      return true;
-    });
-    if (state.sortMode === 'price_only') {
-      return filtered.slice().sort((a, b) => {
-        const diff = (b.price || 0) - (a.price || 0);
-        return diff !== 0 ? diff : (a.sort_index ?? 0) - (b.sort_index ?? 0);
-      });
-    }
-    return filtered.slice().sort((a, b) => (a.sort_index ?? 0) - (b.sort_index ?? 0));
-  }
-
-  function resolveTileSrc(item) {
-    if (item.tile_url) {
-      const v = state.data && state.data.date ? `?v=${encodeURIComponent(state.data.date)}` : '';
-      return `./${item.tile_url}${v}`;
-    }
-    return item.fallback_img || VBUCK_ICON;
-  }
-
-  function createTileElement(item, allowWide = true) {
-    const card = document.createElement('div');
-    card.role = 'button';
-    card.tabIndex = 0;
-    const isWide = allowWide && Boolean(item.wide);
-    card.className = 'item-card' + (isWide ? ' is-wide' : '') + (item.is_new ? ' is-new' : '');
-
-    const colors = item.colors || {};
-    card.style.setProperty('--c1', colors.color1 || '#1B6AC9');
-    card.style.setProperty('--c2', colors.color2 || '#12468A');
-    card.style.setProperty('--c3', colors.color3 || '#0A234A');
-    if (!item.tile_url) card.classList.add('is-fallback');
-
-    const visual = document.createElement('div');
-    visual.className = 'tile-visual';
-
-    const img = document.createElement('img');
-    img.className = 'tile-img';
-    img.alt = item.name;
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    img.referrerPolicy = 'no-referrer';
-    img.src = resolveTileSrc(item);
-    img.addEventListener('error', () => {
-      if (img.dataset.fb === 'done') return;
-      if (img.dataset.fb !== 'api' && item.fallback_img && img.src !== item.fallback_img) {
-        img.dataset.fb = 'api';
-        card.classList.add('is-fallback');
-        img.src = item.fallback_img;
-      } else {
-        img.dataset.fb = 'done';
-        card.classList.add('is-fallback');
-        img.src = VBUCK_ICON;
-      }
-    });
-    visual.appendChild(img);
-
-    // Top-right yellow NEW! ribbon
-    if (item.is_new) {
-      const rib = document.createElement('span');
-      rib.className = 'tile-new-ribbon';
-      rib.textContent = item.badge_type === 'debut' ? '★ NEW!' : 'NEW!';
-      visual.appendChild(rib);
-    }
-
-    // Top-left 1-click Quick Cart + Owned/Wish flags
-    const flags = document.createElement('div');
-    flags.className = 'tile-flags';
-
-    const inCart = state.cart.includes(item.id);
-    const qCart = document.createElement('button');
-    qCart.type = 'button';
-    qCart.className = 'tile-quick-cart' + (inCart ? ' in-cart' : '');
-    qCart.textContent = inCart ? '✓ 🛍' : '+🛍';
-    qCart.title = inCart ? 'Убрать из корзины' : 'Добавить в корзину';
-    qCart.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const idx = state.cart.indexOf(item.id);
-      if (idx >= 0) {
-        state.cart.splice(idx, 1);
-        qCart.classList.remove('in-cart');
-        qCart.textContent = '+🛍';
-        showToast('Убрано из корзины');
-      } else {
-        state.cart.push(item.id);
-        qCart.classList.add('in-cart');
-        qCart.textContent = '✓ 🛍';
-        showToast('Добавлено в корзину');
-      }
-      hapticImpact('light');
-      persistCart();
-    });
-    flags.appendChild(qCart);
-
-    if (isItemOwned(item)) {
-      const f = document.createElement('span');
-      f.className = 'tile-flag flag-owned';
-      f.textContent = '✓';
-      flags.appendChild(f);
-    }
-    if (isItemWished(item)) {
-      const f = document.createElement('span');
-      f.className = 'tile-flag flag-wish';
-      f.textContent = '★';
-      flags.appendChild(f);
-    }
-    visual.appendChild(flags);
-
-    // Soft In-Game Bottom Overlay (Discount pill / Status / Name / Price + Out Date)
-    const overlay = document.createElement('div');
-    overlay.className = 'tile-overlay';
-
-    if (item.discount_v > 0) {
-      const dp = document.createElement('span');
-      dp.className = 'tile-discount-pill';
-      dp.textContent = `СКИДКА: ${fmtNum(item.discount_v)} В-БАКСОВ`;
-      overlay.appendChild(dp);
-    } else if (item.badge_type === 'debut' || item.badge_type === 'vaulted') {
-      const sp = document.createElement('span');
-      sp.className = `tile-status-pill badge-${item.badge_type}`;
-      sp.textContent = item.badge_text;
-      overlay.appendChild(sp);
-    }
-
-    const nm = document.createElement('div');
-    nm.className = 'tile-name';
-    nm.textContent = item.name;
-    overlay.appendChild(nm);
-
-    const brow = document.createElement('div');
-    brow.className = 'tile-bottom-row';
-
-    const pg = document.createElement('span');
-    pg.className = 'tile-price-group';
-    const vb = document.createElement('img');
-    vb.className = 'vbuck-icon';
-    vb.src = VBUCK_ICON;
-    vb.alt = 'V';
-    vb.loading = 'lazy';
-    vb.referrerPolicy = 'no-referrer';
-    const pv = document.createElement('span');
-    pv.className = 'tile-price-val';
-    pv.textContent = fmtNum(item.price);
-    pg.appendChild(vb);
-    pg.appendChild(pv);
-    if (item.regular_price > item.price) {
-      const op = document.createElement('span');
-      op.className = 'tile-old-price';
-      op.textContent = fmtNum(item.regular_price);
-      pg.appendChild(op);
-    }
-    brow.appendChild(pg);
-
-    if (item.out_date) {
-      const od = document.createElement('span');
-      od.className = 'tile-out-date' + (item.leaving_soon ? ' leaving-soon' : '');
-      od.textContent = item.out_date;
-      od.title = item.leaving_soon ? 'Уходит из магазина уже скоро!' : `В магазине до ${item.out_date}`;
-      brow.appendChild(od);
-    }
-    overlay.appendChild(brow);
-    visual.appendChild(overlay);
-    card.appendChild(visual);
-
-    card.addEventListener('click', () => openModal(item));
-    card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openModal(item); } });
-    return card;
-  }
-
-  function renderGrid(items, allowWide = true) {
-    const grid = document.createElement('div');
-    grid.className = 'shop-grid';
-    const frag = document.createDocumentFragment();
-    for (const item of items) frag.appendChild(createTileElement(item, allowWide));
-    grid.appendChild(frag);
-    return grid;
-  }
-
-  function renderTabs() {
-    els.tabsScroll.innerHTML = '';
-    const tabs = [...CORE_TABS, ...(state.showExtras ? EXTRA_TABS : []), { key: 'all', label: '🌐 Все' }];
-    const cats = (state.data && state.data.categories) || {};
-    const frag = document.createDocumentFragment();
-
-    for (const tab of tabs) {
-      let count = 0;
-      if (tab.key === 'new_today') count = (state.data?.new_today || []).length;
-      else if (tab.key === 'all') count = (state.data?.counts?.total || 0) + (state.showExtras ? (state.data?.counts?.extra_total || 0) : 0);
-      else count = (cats[tab.key] || []).length;
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.role = 'tab';
-      btn.className = 'tab-btn' + (tab.isNewTab ? ' tab-new' : '') + (state.activeTab === tab.key ? ' active' : '');
-      btn.innerHTML = `<span>${tab.label}</span><span class="tab-count">${count}</span>`;
-      btn.addEventListener('click', () => {
-        if (state.activeTab === tab.key) return;
-        state.activeTab = tab.key;
-        hapticSelection();
-        renderTabs();
-        renderCatalog();
-        btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-      });
-      frag.appendChild(btn);
-    }
-    els.tabsScroll.appendChild(frag);
-  }
-
-  function renderInGameSections() {
-    const sections = state.data.sections || [];
-    const q = state.searchQuery.trim().toLowerCase();
-    const frag = document.createDocumentFragment();
-    let totalRendered = 0;
-
-    for (const sec of sections) {
-      if (!state.showExtras && sec.is_extra) continue;
-      const items = [];
-      for (const id of sec.item_ids || []) {
-        const it = state.shopById.get(id);
-        if (!it) continue;
-        if (!state.showExtras && it.is_extra) continue;
-        if (state.onlyNew && !it.is_new) continue;
-        if (q && !matchesSearch(it, q) && !sec.name.toLowerCase().includes(q)) continue;
-        items.push(it);
-      }
-      if (!items.length) continue;
-      totalRendered += items.length;
-
-      const box = document.createElement('section');
-      box.className = 'ingame-section';
-      box.style.setProperty('--sec-c1', sec.c1 || '#1B6AC9');
-      box.style.setProperty('--sec-c2', sec.c2 || '#0A234A');
-
-      const head = document.createElement('div');
-      head.className = 'ingame-section-head';
-      const tw = document.createElement('div');
-      tw.className = 'ingame-section-title-wrap';
-      const h2 = document.createElement('h2');
-      h2.className = 'ingame-section-title';
-      h2.textContent = sec.name;
-      tw.appendChild(h2);
-      if (items.some((i) => i.is_new)) {
-        const nr = document.createElement('span');
-        nr.className = 'new-ribbon';
-        nr.textContent = 'NEW!';
-        tw.appendChild(nr);
-      }
-      const cnt = document.createElement('span');
-      cnt.className = 'section-count';
-      cnt.textContent = `${items.length} шт.`;
-      head.appendChild(tw);
-      head.appendChild(cnt);
-
-      box.appendChild(head);
-      box.appendChild(renderGrid(items, true));
-      frag.appendChild(box);
-    }
-    return { frag, totalRendered };
-  }
-
-  function renderWishlistShopBanner() {
-    if (!state.data) return;
-    const hits = getWishlistShopMatches();
-    if (!hits.length) {
-      els.wishlistShopBanner.classList.add('hidden');
-      return;
-    }
-    els.wishlistShopBanner.innerHTML = '';
-    const txt = document.createElement('span');
-    txt.textContent = `🎯 Из твоего вишлиста сегодня в магазине: ${hits.length} шт. (${hits.slice(0, 2).map((h) => h.name).join(', ')})`;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'secondary-btn';
-    btn.textContent = 'Открыть';
-    btn.addEventListener('click', () => switchView('wishlist'));
-    els.wishlistShopBanner.appendChild(txt);
-    els.wishlistShopBanner.appendChild(btn);
-    els.wishlistShopBanner.classList.remove('hidden');
-  }
-
-  function renderCatalog() {
-    if (!state.data) return;
-    renderWishlistShopBanner();
-    els.catalogRoot.innerHTML = '';
-    let totalRendered = 0;
-
-    const totalVisible = (state.data.counts?.total || 0) + (state.showExtras ? (state.data.counts?.extra_total || 0) : 0);
-    els.totalBadge.textContent = String(totalVisible);
-
-    if (state.shopMode === 'ingame') {
-      const res = renderInGameSections();
-      totalRendered = res.totalRendered;
-      els.catalogRoot.appendChild(res.frag);
-    } else {
-      const cats = state.data.categories || {};
-      if (state.activeTab === 'new_today' || state.activeTab === 'all') {
-        const onlyNewFlag = state.activeTab === 'new_today';
-        const secList = [...CATEGORY_SECTIONS, ...(state.showExtras && !onlyNewFlag ? [
-          { key: 'kicks', label: '👟 Обувь', newLabel: '👟 ОБУВЬ' },
-          { key: 'cars', label: '🚗 Транспорт', newLabel: '🚗 ТРАНСПОРТ' },
-          { key: 'tracks', label: '🎵 Треки', newLabel: '🎵 ТРЕКИ' },
-        ] : [])];
-        const frag = document.createDocumentFragment();
-        for (const sec of secList) {
-          const ordered = filterAndOrder(cats[sec.key] || [], onlyNewFlag);
-          if (!ordered.length) continue;
-          totalRendered += ordered.length;
-          const block = document.createElement('section');
-          block.className = 'section-block';
-          block.innerHTML = `<div class="section-header"><h2 class="section-title">${onlyNewFlag ? sec.newLabel : sec.label}</h2><span class="section-count">${ordered.length} шт.</span></div>`;
-          block.appendChild(renderGrid(ordered, sec.key === 'bundles' || sec.key === 'cars'));
-          frag.appendChild(block);
-        }
-        els.catalogRoot.appendChild(frag);
-      } else {
-        const ordered = filterAndOrder(cats[state.activeTab] || [], false);
-        totalRendered = ordered.length;
-        if (ordered.length) els.catalogRoot.appendChild(renderGrid(ordered, state.activeTab === 'bundles' || state.activeTab === 'cars'));
-      }
-    }
-    els.emptyState.classList.toggle('hidden', totalRendered > 0);
-  }
-
-  function setShopMode(mode) {
-    state.shopMode = mode;
-    els.modeIngameBtn.classList.toggle('active', mode === 'ingame');
-    els.modeCatsBtn.classList.toggle('active', mode === 'categories');
-    els.tabsBar.classList.toggle('hidden', mode === 'ingame');
-    els.sortPillsWrap.classList.toggle('hidden', mode === 'ingame');
-    hapticSelection();
-    if (mode === 'categories') renderTabs();
-    renderCatalog();
-  }
-
-  els.modeIngameBtn.addEventListener('click', () => setShopMode('ingame'));
-  els.modeCatsBtn.addEventListener('click', () => setShopMode('categories'));
-
-  // -------------------------------------------------------------------------
-  // MODAL (with Lazy YouTube Showcase Video!)
-  // -------------------------------------------------------------------------
-  function syncModalActionButtons(item) {
-    const inCart = state.cart.includes(item.id);
-    const wished = isItemWished(item);
-    const owned = isItemOwned(item);
-
-    els.modalCartBtn.textContent = inCart ? '✓ В корзине' : '🛍 В корзину';
-    els.modalCartBtn.className = 'action-btn' + (inCart ? ' active-cart' : '');
-    els.modalWishBtn.textContent = wished ? '★ В вишлисте' : '⭐ В вишлист';
-    els.modalWishBtn.className = 'action-btn' + (wished ? ' active-wish' : '');
-    els.modalLockerBtn.textContent = owned ? '✓ В шкафчике' : '🎒 В шкафчик';
-    els.modalLockerBtn.className = 'action-btn' + (owned ? ' active-locker' : '');
-
-    const ownedCount = countOwnedInside(item);
-    const totalCount = (item.cosmetic_ids || []).length;
-    if (ownedCount > 0) {
-      els.modalOwnedNote.textContent = item.is_bundle
-        ? `✓ У тебя уже есть ${ownedCount} из ${totalCount} предм. этого набора в шкафчике (в игре будет скидка!).`
-        : '✓ Этот предмет уже отмечен в твоём шкафчике.';
-      els.modalOwnedNote.classList.remove('hidden');
-    } else {
-      els.modalOwnedNote.classList.add('hidden');
-    }
-  }
-
-  function openModal(item) {
-    state.openItem = item;
-    hapticImpact('light');
-
-    // Reset lazy video player
-    els.modalVideoBox.innerHTML = '';
-    els.modalVideoBox.classList.add('hidden');
-    if (item.showcase_video) {
-      els.modalVideoBtn.classList.remove('hidden');
-      els.modalVideoBtn.textContent = '▶ Видео-обзор';
-    } else {
-      els.modalVideoBtn.classList.add('hidden');
-    }
-
-    const colors = item.colors || {};
-    els.modalArtWrap.style.setProperty('--c1', colors.color1 || '#1B6AC9');
-    els.modalArtWrap.style.setProperty('--c2', colors.color2 || '#12468A');
-    els.modalArtWrap.style.setProperty('--c3', colors.color3 || '#0A234A');
-
-    els.modalImg.dataset.fb = '';
-    els.modalImg.alt = item.name;
-    els.modalImg.src = resolveTileSrc(item);
-    els.modalImg.onerror = () => {
-      if (els.modalImg.dataset.fb === 'done') return;
-      if (els.modalImg.dataset.fb !== 'api' && item.fallback_img && els.modalImg.src !== item.fallback_img) {
-        els.modalImg.dataset.fb = 'api';
-        els.modalImg.src = item.fallback_img;
-      } else {
-        els.modalImg.dataset.fb = 'done';
-        els.modalImg.src = VBUCK_ICON;
-      }
+    const totalV = bestU > 0 ? bestU * 100 : 0;
+    return {
+      totalRub: bestU > 0 ? bestCost : 0,
+      totalV,
+      leftoverV: Math.max(0, totalV - neededV),
+      counts
     };
-
-    els.modalBadge.className = `modal-badge badge-${item.badge_type || 'staying'}`;
-    els.modalBadge.textContent = item.badge_full || item.badge_text || '';
-    els.modalRarityPill.textContent = item.series_name || item.rarity_name || 'Стандартная';
-    els.modalRarityPill.style.borderColor = colors.color1 || '';
-    els.modalCategoryPill.textContent = item.category_label || '';
-
-    if (item.out_date) {
-      els.modalOutPill.textContent = `До ${item.out_date}`;
-      els.modalOutPill.classList.remove('hidden');
-    } else {
-      els.modalOutPill.classList.add('hidden');
-    }
-
-    els.modalTitle.textContent = item.name;
-    if (item.name_en && item.name_en.toLowerCase() !== item.name.toLowerCase()) {
-      els.modalTitleEn.textContent = item.name_en;
-      els.modalTitleEn.classList.remove('hidden');
-    } else {
-      els.modalTitleEn.classList.add('hidden');
-    }
-
-    if (item.set_name) {
-      els.modalSet.textContent = `Комплект: ${item.set_name}`;
-      els.modalSet.classList.remove('hidden');
-    } else {
-      els.modalSet.classList.add('hidden');
-    }
-
-    els.modalPrice.textContent = fmtNum(item.price);
-    if (item.regular_price && item.regular_price > item.price) {
-      els.modalRegularPrice.textContent = fmtNum(item.regular_price);
-      els.modalRegularPrice.classList.remove('hidden');
-    } else {
-      els.modalRegularPrice.classList.add('hidden');
-    }
-
-    const seller = getActiveSeller();
-    const estRub = Math.round(((item.price || 0) / 100) * (seller.giftPer100 || 40));
-    els.modalFiatEst.textContent = item.price ? `≈ ${fmtNum(estRub)} ₽ (подарок)` : '';
-
-    syncModalActionButtons(item);
-
-    els.modalDescRu.textContent = item.description || 'Описание отсутствует.';
-    if (item.description_en && item.description_en.toLowerCase() !== (item.description || '').toLowerCase()) {
-      els.modalDescEn.textContent = item.description_en;
-      els.modalDescEn.classList.remove('hidden');
-    } else {
-      els.modalDescEn.classList.add('hidden');
-    }
-
-    els.modalFirstRelease.textContent = formatDateRu(item.first_release);
-    els.modalDaysAbsent.textContent =
-      item.badge_type === 'debut' ? 'Дебют в игре!' : (item.days_absent > 0 ? `${pluralDays(item.days_absent)} назад` : 'Недавно');
-    els.modalDaysRow.textContent = pluralDays(item.days_in_row || 1);
-    els.modalAppearances.textContent = `${item.appearances || 1} раз`;
-
-    const inside = item.items_inside || [];
-    if (inside.length > 0) {
-      els.modalInsideList.innerHTML = '';
-      const frag = document.createDocumentFragment();
-      for (const sub of inside) {
-        const li = document.createElement('li');
-        li.className = 'inside-row';
-        const icon = document.createElement('img');
-        icon.className = 'inside-icon';
-        icon.src = sub.icon || VBUCK_ICON;
-        icon.alt = sub.name || '';
-        icon.loading = 'lazy';
-        icon.referrerPolicy = 'no-referrer';
-        icon.onerror = () => { icon.src = VBUCK_ICON; };
-        const info = document.createElement('div');
-        info.className = 'inside-info';
-        const sName = document.createElement('div');
-        sName.className = 'inside-name';
-        sName.textContent = (sub.id && state.lockerSet.has(sub.id) ? '✓ ' : '') + (sub.name || 'Предмет');
-        const sType = document.createElement('div');
-        sType.className = 'inside-type';
-        sType.textContent = sub.type_label || sub.type || '';
-        info.appendChild(sName);
-        info.appendChild(sType);
-        li.appendChild(icon);
-        li.appendChild(info);
-        frag.appendChild(li);
-      }
-      els.modalInsideList.appendChild(frag);
-      els.modalInsideSection.classList.remove('hidden');
-    } else {
-      els.modalInsideSection.classList.add('hidden');
-    }
-
-    els.modal.classList.remove('hidden');
-    document.body.style.overflow = 'hidden';
-    if (tg && tg.BackButton) try { tg.BackButton.show(); } catch (_) {}
   }
 
-  function closeModal() {
-    if (!state.openItem) return;
-    state.openItem = null;
-    els.modalVideoBox.innerHTML = '';
-    els.modalVideoBox.classList.add('hidden');
-    els.modal.classList.add('hidden');
-    document.body.style.overflow = '';
-    if (tg && tg.BackButton) try { tg.BackButton.hide(); } catch (_) {}
-  }
+  function optimizeVBucksPurchase(cartTotalV, balanceV, ownedDiscountV, seller, includeCrew) {
+    const netCartV = Math.max(0, cartTotalV - ownedDiscountV);
+    const neededV = Math.max(0, netCartV - balanceV);
 
-  if (tg && tg.BackButton) try { tg.BackButton.onClick(closeModal); } catch (_) {}
+    const packsRub = {
+      1000: sellerPriceToRub(seller.packs[1000], seller.currency),
+      2800: sellerPriceToRub(seller.packs[2800], seller.currency),
+      5000: sellerPriceToRub(seller.packs[5000], seller.currency),
+      13500: sellerPriceToRub(seller.packs[13500], seller.currency)
+    };
+    const crewRub = sellerPriceToRub(seller.crew, seller.currency);
+    const gift100Rub = sellerPriceToRub(seller.gift100, seller.currency);
 
-  els.modalVideoBtn.addEventListener('click', () => {
-    if (!state.openItem || !state.openItem.showcase_video) return;
-    if (!els.modalVideoBox.classList.contains('hidden')) {
-      els.modalVideoBox.innerHTML = '';
-      els.modalVideoBox.classList.add('hidden');
-      els.modalVideoBtn.textContent = '▶ Видео-обзор';
-      return;
-    }
-    const vid = encodeURIComponent(state.openItem.showcase_video);
-    els.modalVideoBox.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
-    els.modalVideoBox.classList.remove('hidden');
-    els.modalVideoBtn.textContent = '✕ Скрыть видео';
-  });
+    const pure = solveDpPacksPure(neededV, packsRub);
+    let best = { ...pure, usedCrew: false, crewRub: 0 };
 
-  els.modalCartBtn.addEventListener('click', () => {
-    if (!state.openItem) return;
-    const id = state.openItem.id;
-    const idx = state.cart.indexOf(id);
-    if (idx >= 0) { state.cart.splice(idx, 1); showToast('Убрано из корзины'); }
-    else { state.cart.push(id); showToast('Добавлено в корзину'); }
-    hapticImpact('light');
-    persistCart();
-    syncModalActionButtons(state.openItem);
-    renderCatalog();
-  });
-
-  els.modalWishBtn.addEventListener('click', () => {
-    if (!state.openItem) return;
-    const item = state.openItem;
-    const key = getWishKey(item);
-    if (state.wishlist[key] || state.wishlist[item.id]) {
-      delete state.wishlist[key];
-      delete state.wishlist[item.id];
-      showToast('Убрано из вишлиста');
-    } else {
-      state.wishlist[key] = { id: item.id, cosmetic_id: item.cosmetic_id || '', name: item.name, icon: item.fallback_img || '', price: item.price || 0, cat: item.category_label || '' };
-      showToast('Добавлено в вишлист');
-    }
-    hapticImpact('light');
-    persistWishlist();
-    syncModalActionButtons(item);
-    renderCatalog();
-  });
-
-  els.modalLockerBtn.addEventListener('click', () => {
-    if (!state.openItem) return;
-    const item = state.openItem;
-    const ids = item.cosmetic_ids && item.cosmetic_ids.length ? item.cosmetic_ids : (item.cosmetic_id ? [item.cosmetic_id] : []);
-    if (!ids.length) return;
-    const allOwned = ids.every((c) => state.lockerSet.has(c));
-    if (allOwned) { for (const c of ids) state.lockerSet.delete(c); showToast('Убрано из шкафчика'); }
-    else { for (const c of ids) state.lockerSet.add(c); showToast('Отмечено в шкафчике'); }
-    hapticImpact('light');
-    persistLocker();
-    syncModalActionButtons(item);
-    renderCatalog();
-  });
-
-  // -------------------------------------------------------------------------
-  // VIEW 2: CART & CALCULATOR
-  // -------------------------------------------------------------------------
-  function renderSellerSelect() {
-    els.calcSeller.innerHTML = '';
-    for (const s of state.prefs.sellers) {
-      const opt = document.createElement('option');
-      opt.value = s.id;
-      opt.textContent = s.name;
-      if (s.id === state.prefs.activeSellerId) opt.selected = true;
-      els.calcSeller.appendChild(opt);
-    }
-  }
-
-  function renderCartView() {
-    renderSellerSelect();
-    const activeItems = state.cart.map((id) => state.shopById.get(id)).filter(Boolean);
-    els.cartCountTitle.textContent = String(activeItems.length);
-    els.cartItemsList.innerHTML = '';
-
-    if (!activeItems.length) {
-      els.cartItemsList.innerHTML = '<p class="panel-note">Корзина пуста. Нажми «+🛍» на любой карточке во вкладке «Магазин».</p>';
-    } else {
-      const frag = document.createDocumentFragment();
-      for (const item of activeItems) {
-        const row = document.createElement('div');
-        row.className = 'list-row';
-        row.innerHTML = `
-          <img class="list-row-thumb" src="${resolveTileSrc(item)}" alt="" referrerpolicy="no-referrer">
-          <div class="list-row-info">
-            <div class="list-row-name">${item.name}</div>
-            <div class="list-row-meta">${fmtNum(item.price)} V-Bucks · ${item.category_label}</div>
-          </div>
-        `;
-        const rm = document.createElement('button');
-        rm.type = 'button';
-        rm.className = 'icon-btn danger';
-        rm.textContent = '✕';
-        rm.addEventListener('click', () => {
-          state.cart = state.cart.filter((x) => x !== item.id);
-          persistCart();
-          renderCartView();
-          renderCatalog();
-        });
-        row.appendChild(rm);
-        frag.appendChild(row);
-      }
-      els.cartItemsList.appendChild(frag);
-    }
-
-    const grossV = activeItems.reduce((acc, it) => acc + (it.price || 0), 0);
-    const discountV = Math.max(0, Number(state.prefs.discount) || 0);
-    const balanceV = Math.max(0, Number(state.prefs.balance) || 0);
-    const netV = Math.max(0, grossV - discountV);
-    const deficitV = Math.max(0, netV - balanceV);
-    const seller = getActiveSeller();
-    const tryToRub = getTryToRub();
-    const opt = optimizeVBucksPacks(deficitV, seller, Boolean(state.prefs.useCrew));
-    const optTry = Math.round(opt.totalRub / tryToRub);
-    const giftRub = Math.round((netV / 100) * (Number(seller.giftPer100) || 40));
-    const giftTry = Math.round(giftRub / tryToRub);
-    const packsText = Object.entries(opt.counts).map(([lbl, cnt]) => `${lbl} × ${cnt}`).join(' + ');
-
-    els.calcSummary.innerHTML = `
-      <div class="calc-card">
-        <div class="calc-card-head"><span class="calc-card-title">Итого к покупке</span><span class="calc-card-title">${fmtNum(netV)} V-Bucks</span></div>
-        <div class="calc-detail">Баланс: <b>${fmtNum(balanceV)} V</b> · Не хватает: <b>${fmtNum(deficitV)} V</b></div>
-      </div>
-    `;
-
-    if (deficitV === 0 && netV > 0) {
-      els.calcSummary.innerHTML += `<div class="calc-card winner"><div class="calc-card-title">✓ Баланса хватает!</div><div class="calc-detail">Останется: <b>${fmtNum(balanceV - netV)} V</b></div></div>`;
-    } else if (deficitV > 0) {
-      const giftCheaper = giftRub < opt.totalRub;
-      els.calcSummary.innerHTML += `
-        <div class="calc-card ${!giftCheaper ? 'winner' : ''}">
-          <div class="calc-card-head">
-            <span class="calc-card-title">📦 Оптимальные паки (${seller.name})</span>
-            ${!giftCheaper ? `<span class="calc-pill">Выгоднее на ${fmtNum(giftRub - opt.totalRub)} ₽</span>` : ''}
-          </div>
-          <div class="calc-big">${fmtNum(opt.totalRub)} ₽ <span style="font-size:13px;color:var(--text-muted)">(≈ ${fmtNum(optTry)} ₺)</span></div>
-          <div class="calc-detail">Докупить: <b>${packsText}</b><br>Получите: ${fmtNum(opt.totalV)} V · Сдача: <b>+${fmtNum(opt.leftover)} V</b></div>
-        </div>
-        <div class="calc-card ${giftCheaper ? 'winner' : ''}">
-          <div class="calc-card-head">
-            <span class="calc-card-title">🎁 Подарком (${seller.giftPer100} ₽ / 100 V)</span>
-            ${giftCheaper ? `<span class="calc-pill">Выгоднее на ${fmtNum(opt.totalRub - giftRub)} ₽</span>` : ''}
-          </div>
-          <div class="calc-big">${fmtNum(giftRub)} ₽ <span style="font-size:13px;color:var(--text-muted)">(≈ ${fmtNum(giftTry)} ₺)</span></div>
-          <div class="calc-detail">Без переплаты за лишние V-Bucks на балансе.</div>
-        </div>
-      `;
-      if (seller.url && seller.url.startsWith('http')) {
-        const link = document.createElement('a');
-        link.className = 'primary-btn';
-        link.href = seller.url;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.textContent = `Открыть продавца: ${seller.name}`;
-        els.calcSummary.appendChild(link);
+    if (includeCrew && neededV > 0 && crewRub > 0) {
+      const remNeeded = Math.max(0, neededV - 1000);
+      const withCrewRem = solveDpPacksPure(remNeeded, packsRub);
+      const totalWithCrewRub = crewRub + withCrewRem.totalRub;
+      if (totalWithCrewRub <= pure.totalRub + 1e-4) {
+        best = {
+          totalRub: totalWithCrewRub,
+          totalV: 1000 + withCrewRem.totalV,
+          leftoverV: Math.max(0, 1000 + withCrewRem.totalV - neededV),
+          counts: withCrewRem.counts,
+          usedCrew: true,
+          crewRub
+        };
       }
     }
+
+    // Gift purchase compares buying the net items directly as gifts
+    const giftRub = netCartV > 0 ? (netCartV / 100) * gift100Rub : 0;
+    const diffRub = giftRub - best.totalRub; // > 0 means packs cheaper, < 0 means gift cheaper
+
+    return {
+      cartTotalV,
+      netCartV,
+      neededV,
+      best,
+      giftRub,
+      diffRub,
+      packsBetter: diffRub >= 0,
+      savingsRub: Math.abs(diffRub),
+      savingsTry: rubToTry(Math.abs(diffRub))
+    };
   }
 
-  els.calcBalance.addEventListener('input', (e) => { state.prefs.balance = Math.max(0, parseInt(e.target.value || '0', 10) || 0); persistPrefs(); renderCartView(); });
-  els.calcDiscount.addEventListener('input', (e) => { state.prefs.discount = Math.max(0, parseInt(e.target.value || '0', 10) || 0); persistPrefs(); renderCartView(); });
-  els.calcSeller.addEventListener('change', (e) => { state.prefs.activeSellerId = e.target.value; persistPrefs(); renderCartView(); });
-  els.calcCrew.addEventListener('change', (e) => { state.prefs.useCrew = e.target.checked; persistPrefs(); renderCartView(); });
-  els.cartClearBtn.addEventListener('click', () => { state.cart = []; persistCart(); renderCartView(); renderCatalog(); showToast('Корзина очищена'); });
-  els.cartShareBtn.addEventListener('click', () => {
-    const activeItems = state.cart.map((id) => state.shopById.get(id)).filter(Boolean);
-    if (!activeItems.length) return showToast('Корзина пуста');
-    const totalV = activeItems.reduce((s, x) => s + (x.price || 0), 0);
-    shareText(`Моя корзина Fortnite (${state.data?.date_formatted || ''}):\n` + activeItems.map((i) => `• ${i.name} — ${fmtNum(i.price)} V`).join('\n') + `\nИтого: ${fmtNum(totalV)} V-Bucks`);
-  });
+  // ---------------------------------------------------------------------------
+  // Ownership, Cart & Wishlist Helpers
+  // ---------------------------------------------------------------------------
 
-  function shareText(text) {
-    if (tg && typeof tg.openTelegramLink === 'function') {
-      tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent(text)}`);
-      return;
-    }
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => showToast('Скопировано в буфер'));
+  function isCosmeticOwned(cid) {
+    if (!cid) return false;
+    return state.locker.has(cid) || state.locker.has(cid.toLowerCase());
   }
 
-  // -------------------------------------------------------------------------
-  // VIEW 3: SAFE LOCKER & FULL ENCYCLOPEDIA (Bulk BP Seasons + Video Previews)
-  // -------------------------------------------------------------------------
-  const LOCKER_BATCH_SIZE = window.innerWidth >= 900 ? 72 : 48;
-
-  function populateBpSeasonsSelect() {
-    els.bpSeasonSelect.innerHTML = '';
-    const seasons = state.cosmeticsMeta.bp_seasons || [];
-    if (!seasons.length) {
-      els.bpSeasonSelect.innerHTML = '<option value="">Нет сезонов</option>';
-      return;
-    }
-    for (const s of seasons) {
-      const opt = document.createElement('option');
-      opt.value = s;
-      opt.textContent = `Боевой пропуск ${s}`;
-      els.bpSeasonSelect.appendChild(opt);
-    }
+  function isShopItemOwned(item) {
+    if (!item) return false;
+    const ids = item.cosmetic_ids && item.cosmetic_ids.length ? item.cosmetic_ids : [item.cosmetic_id || item.id];
+    return ids.length > 0 && ids.every((cid) => isCosmeticOwned(cid));
   }
 
-  els.bpSeasonAddBtn.addEventListener('click', () => {
-    const season = els.bpSeasonSelect.value;
-    if (!season || !state.cosmeticsIndex) return;
-    let added = 0;
-    for (const r of state.cosmeticsIndex) {
-      if (r[5] === season && r[8] === 'bp' && !state.lockerSet.has(r[0])) {
-        state.lockerSet.add(r[0]);
-        added++;
+  function toggleLockerIds(ids, forceState) {
+    let changed = 0;
+    for (const cid of ids) {
+      if (!cid) continue;
+      const exists = state.locker.has(cid);
+      const target = typeof forceState === 'boolean' ? forceState : !exists;
+      if (target && !exists) {
+        state.locker.add(cid);
+        changed++;
+      } else if (!target && exists) {
+        state.locker.delete(cid);
+        changed++;
       }
     }
-    persistLocker();
-    renderLockerView();
-    showToast(added > 0 ? `✓ Добавлено ${added} предм. БП ${season}` : `БП ${season} уже в шкафчике`);
-  });
-
-  function renderLockerStats() {
-    let totalV = 0;
-    let bpCount = 0;
-    const byCat = { o: 0, e: 0, p: 0, g: 0 };
-
-    for (const cid of state.lockerSet) {
-      const row = state.cosmeticsMap.get(cid);
-      if (!row) continue;
-      byCat[row[2]] = (byCat[row[2]] || 0) + 1;
-      if (row[8] === 'bp' || row[8] === 'crew' || row[8] === 'pack' || row[8] === 'excl') bpCount++;
-      else totalV += (row[4] || 0);
+    if (changed > 0) {
+      saveUserState();
     }
-
-    const seller = getActiveSeller();
-    const rubPerV = (Number(seller.p5000) || 2090) / 5000;
-    const totalRub = Math.round(totalV * rubPerV);
-    const totalTry = Math.round(totalRub / getTryToRub());
-
-    els.lockerStats.innerHTML = `
-      <div class="kpi-card"><div class="kpi-label">Всего предметов</div><div class="kpi-value">${fmtNum(state.lockerSet.size)}</div><div class="kpi-sub">вкл. ${bpCount} БП/экскл.</div></div>
-      <div class="kpi-card"><div class="kpi-label">Магазинная стоимость</div><div class="kpi-value">${fmtNum(totalV)} V</div><div class="kpi-sub">без накрутки за БП</div></div>
-      <div class="kpi-card"><div class="kpi-label">Оценка в рублях</div><div class="kpi-value">${fmtNum(totalRub)} ₽</div><div class="kpi-sub">прайс ${seller.name}</div></div>
-      <div class="kpi-card"><div class="kpi-label">Оценка в лирах</div><div class="kpi-value">${fmtNum(totalTry)} ₺</div><div class="kpi-sub">1 ₺ = ${getTryToRub().toFixed(2)} ₽</div></div>
-    `;
-
-    els.lockerBreakdown.innerHTML = `
-      <div class="panel-title">Разбивка шкафчика</div>
-      <div class="breakdown-chips">
-        <span class="breakdown-chip">👕 Скины: <b>${byCat.o}</b></span>
-        <span class="breakdown-chip">💃 Эмоции: <b>${byCat.e}</b></span>
-        <span class="breakdown-chip">⛏ Кирки: <b>${byCat.p}</b></span>
-        <span class="breakdown-chip">🪂 Дельтапланы: <b>${byCat.g}</b></span>
-        <span class="breakdown-chip">🏆 БП / Эксклюзивы: <b>${bpCount}</b></span>
-      </div>
-    `;
+    return changed;
   }
 
-  function buildLockerFilteredList() {
-    const rows = state.cosmeticsIndex || [];
-    const q = state.lockerQuery.trim().toLowerCase();
-    const cat = state.lockerCat;
-    const src = state.lockerSource;
-    const onlyOwned = state.lockerMode === 'owned';
-
-    state.lockerFiltered = rows.filter((r) => {
-      if (onlyOwned && !state.lockerSet.has(r[0])) return false;
-      if (cat !== 'all' && r[2] !== cat) return false;
-      if (src === 'bp' && r[8] !== 'bp') return false;
-      if (src === 'shop' && (r[8] === 'bp' || r[8] === 'crew' || r[8] === 'pack' || r[8] === 'excl')) return false;
-      if (src === 'video' && !r[9]) return false;
-      if (q) {
-        const hay = `${r[1]} ${r[5]} ${r[7]} ${r[10] || ''} ${r[0]}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-    state.lockerRenderedCount = 0;
-    els.lockerGrid.innerHTML = '';
-
-    if (!state.lockerFiltered.length) {
-      els.lockerGrid.innerHTML = `<div class="state-box" style="grid-column:1/-1"><p class="state-title">${onlyOwned ? 'Шкафчик пока пуст' : 'Ничего не найдено'}</p><p class="state-sub">${onlyOwned ? 'Выбери целый сезон БП выше или перейди во вкладку «Вся база Fortnite».' : 'Попробуй другой запрос.'}</p></div>`;
-      return;
-    }
-    appendLockerBatch();
+  function isInCart(itemId) {
+    return state.cart.some((c) => c.id === itemId);
   }
 
-  function appendLockerBatch() {
-    if (state.lockerRenderedCount >= state.lockerFiltered.length) return;
-    const slice = state.lockerFiltered.slice(state.lockerRenderedCount, state.lockerRenderedCount + LOCKER_BATCH_SIZE);
-    state.lockerRenderedCount += slice.length;
-
-    const frag = document.createDocumentFragment();
-    for (const r of slice) {
-      const [cid, name, catCode, , price, season, icon, tier, pFlag, videoId, setName] = r;
-      const owned = state.lockerSet.has(cid);
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'mini-card' + (owned ? ' owned' : '');
-
-      const art = document.createElement('div');
-      art.className = 'mini-card-art';
-      const img = document.createElement('img');
-      img.className = 'mini-card-img';
-      img.src = icon || VBUCK_ICON;
-      img.alt = name;
-      img.loading = 'lazy';
-      img.decoding = 'async';
-      img.referrerPolicy = 'no-referrer';
-      img.onerror = () => { img.src = VBUCK_ICON; };
-      art.appendChild(img);
-
-      if (videoId) {
-        const vb = document.createElement('span');
-        vb.className = 'mini-video-badge';
-        vb.textContent = '▶';
-        vb.title = 'Открыть видео-обзор';
-        vb.addEventListener('click', (e) => {
-          e.stopPropagation();
-          openModal({
-            id: `item:${cid}`,
-            cosmetic_id: cid,
-            cosmetic_ids: [cid],
-            name,
-            category_label: CODE_TO_LABEL[catCode] || '',
-            price: price || 0,
-            regular_price: price || 0,
-            rarity_name: tier,
-            set_name: setName || '',
-            fallback_img: icon,
-            showcase_video: videoId,
-            badge_type: 'staying',
-            badge_text: season || tier,
-            description: `Сезон появления: ${season || '—'}${setName ? ` · Комплект: ${setName}` : ''}`,
-          });
-        });
-        art.appendChild(vb);
-      }
-
-      const foot = document.createElement('div');
-      foot.className = 'mini-card-foot';
-      const nm = document.createElement('div');
-      nm.className = 'mini-card-name';
-      nm.textContent = (owned ? '✓ ' : '') + name;
-      const meta = document.createElement('div');
-      meta.className = 'mini-card-meta';
-      meta.innerHTML = `<span>${season || CODE_TO_LABEL[catCode] || ''}</span><span>${formatIndexPrice(price, pFlag)}</span>`;
-      foot.appendChild(nm);
-      foot.appendChild(meta);
-      card.appendChild(art);
-      card.appendChild(foot);
-
-      card.addEventListener('click', () => {
-        if (state.lockerSet.has(cid)) {
-          state.lockerSet.delete(cid);
-          card.classList.remove('owned');
-          nm.textContent = name;
-        } else {
-          state.lockerSet.add(cid);
-          card.classList.add('owned');
-          nm.textContent = '✓ ' + name;
-        }
-        hapticSelection();
-        persistLocker();
-        renderLockerStats();
+  function toggleCartItem(item) {
+    const idx = state.cart.findIndex((c) => c.id === item.id);
+    if (idx >= 0) {
+      state.cart.splice(idx, 1);
+      showToast(`Убрано из корзины: ${item.name}`);
+    } else {
+      state.cart.push({
+        id: item.id,
+        name: item.name,
+        final_price: item.final_price,
+        tile: item.tile || '',
+        fallback_icon: item.fallback_icon || item.image || ''
       });
-
-      card.addEventListener('contextmenu', (e) => {
-        e.preventDefault();
-        state.wishlist[cid] = { id: `item:${cid}`, cosmetic_id: cid, name, icon, price, cat: CODE_TO_LABEL[catCode] || '' };
-        persistWishlist();
-        showToast(`⭐ «${name}» добавлен в вишлист`);
-      });
-
-      frag.appendChild(card);
+      showToast(`Добавлено в корзину: ${item.name}`);
     }
-    els.lockerGrid.appendChild(frag);
+    saveUserState();
+    updateBadges();
+    if (state.activeTab === 'shop') renderShop();
+    if (state.activeTab === 'cart') renderCart();
   }
 
-  function renderLockerView() {
-    renderLockerStats();
-    buildLockerFilteredList();
+  function isInWishlist(id) {
+    const low = String(id || '').toLowerCase();
+    return state.wishlist.some((w) => String(w.id || '').toLowerCase() === low);
   }
 
-  const lockerObserver = new IntersectionObserver(
-    (entries) => { if (state.view === 'locker' && entries.some((e) => e.isIntersecting)) appendLockerBatch(); },
-    { rootMargin: '400px' }
-  );
-  lockerObserver.observe(els.lockerSentinel);
+  function toggleWishlistItem(entry) {
+    const low = String(entry.id || '').toLowerCase();
+    const idx = state.wishlist.findIndex((w) => String(w.id || '').toLowerCase() === low);
+    if (idx >= 0) {
+      state.wishlist.splice(idx, 1);
+      showToast(`Удалено из вишлиста: ${entry.name}`);
+    } else {
+      state.wishlist.push({
+        id: entry.id,
+        name: entry.name,
+        image: entry.image || entry.fallback_icon || entry.tile || '',
+        fngg_id: entry.fngg_id || '',
+        rarity: entry.rarity || 'rare'
+      });
+      showToast(`⭐ В вишлисте: ${entry.name}`);
+    }
+    saveUserState();
+    updateBadges();
+    renderWishlistMatchBanner();
+    if (state.activeTab === 'wishlist') renderWishlistTab();
+  }
 
-  els.lockerTabOwned.addEventListener('click', () => { state.lockerMode = 'owned'; els.lockerTabOwned.classList.add('active'); els.lockerTabBrowse.classList.remove('active'); buildLockerFilteredList(); });
-  els.lockerTabBrowse.addEventListener('click', () => { state.lockerMode = 'browse'; els.lockerTabBrowse.classList.add('active'); els.lockerTabOwned.classList.remove('active'); buildLockerFilteredList(); });
-
-  let lockerTimer = null;
-  els.lockerSearch.addEventListener('input', (e) => { state.lockerQuery = e.target.value; clearTimeout(lockerTimer); lockerTimer = setTimeout(buildLockerFilteredList, 120); });
-  els.lockerCatFilter.addEventListener('change', (e) => { state.lockerCat = e.target.value; buildLockerFilteredList(); });
-  els.lockerSourceFilter.addEventListener('change', (e) => { state.lockerSource = e.target.value; buildLockerFilteredList(); });
-  els.lockerExportBtn.addEventListener('click', () => { downloadJson('fortnite_locker_backup.json', { exported_at: new Date().toISOString(), owned_ids: Array.from(state.lockerSet) }); showToast('Шкафчик экспортирован'); });
-
-  // -------------------------------------------------------------------------
-  // VIEW 4: GLOBAL WISHLIST
-  // -------------------------------------------------------------------------
-  function getWishlistShopMatches() {
-    if (!state.data) return [];
+  function findWishlistShopMatches() {
+    if (!state.shopData || !state.wishlist.length) return [];
+    const wishIds = new Set(state.wishlist.map((w) => String(w.id || '').toLowerCase()));
+    const wishNames = state.wishlist.map((w) => String(w.name || '').toLowerCase()).filter(Boolean);
     const hits = [];
     const seen = new Set();
-    for (const cat of Object.keys(state.data.categories || {})) {
-      for (const item of state.data.categories[cat] || []) {
-        if (isItemWished(item) && !seen.has(item.id)) {
-          seen.add(item.id);
-          hits.push(item);
-        }
+
+    for (const item of state.shopData.items || []) {
+      const ids = [item.id, item.cosmetic_id, ...(item.cosmetic_ids || [])].map((x) => String(x || '').toLowerCase());
+      const nameL = String(item.name || '').toLowerCase();
+      const matched = ids.some((id) => wishIds.has(id)) || wishNames.some((wn) => wn === nameL);
+      if (matched && !seen.has(item.id)) {
+        seen.add(item.id);
+        hits.push(item);
       }
     }
     return hits;
   }
 
-  function renderWishlistView() {
-    const entries = Object.entries(state.wishlist);
-    els.wishCountTitle.textContent = String(entries.length);
+  function updateBadges() {
+    const cartCount = state.cart.length;
+    const wishHits = findWishlistShopMatches().length;
+    const wishCount = wishHits > 0 ? wishHits : state.wishlist.length;
 
-    const hits = getWishlistShopMatches();
-    if (hits.length) {
-      els.wishTodayHits.classList.remove('hidden');
-      els.wishTodayHits.innerHTML = '<h3 class="panel-title">🔥 ЕСТЬ СЕГОДНЯ В МАГАЗИНЕ!</h3>';
-      const list = document.createElement('div');
-      list.className = 'item-list';
-      for (const item of hits) {
-        const row = document.createElement('div');
-        row.className = 'list-row';
-        row.innerHTML = `<img class="list-row-thumb" src="${resolveTileSrc(item)}" alt="" referrerpolicy="no-referrer"><div class="list-row-info"><div class="list-row-name">${item.name}</div><div class="list-row-meta">${fmtNum(item.price)} V-Bucks · ${item.badge_full || item.badge_text}</div></div>`;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'primary-btn';
-        btn.textContent = state.cart.includes(item.id) ? '✓ В корзине' : '+ В корзину';
-        btn.addEventListener('click', () => { if (!state.cart.includes(item.id)) { state.cart.push(item.id); persistCart(); showToast('Добавлено в корзину'); renderWishlistView(); } });
-        row.appendChild(btn);
-        list.appendChild(row);
-      }
-      els.wishTodayHits.appendChild(list);
-    } else {
-      els.wishTodayHits.classList.add('hidden');
+    for (const id of ['deskCartCount', 'mobCartCount']) {
+      const el = $(id);
+      if (!el) continue;
+      el.textContent = String(cartCount);
+      el.classList.toggle('hidden', cartCount === 0);
+    }
+    for (const id of ['deskWishCount', 'mobWishCount']) {
+      const el = $(id);
+      if (!el) continue;
+      el.textContent = String(wishCount);
+      el.classList.toggle('hidden', wishCount === 0);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 1: Storefront Rendering (In-Game & Category Modes)
+  // ---------------------------------------------------------------------------
+
+  function renderWishlistMatchBanner() {
+    const banner = $('wishlistMatchBanner');
+    if (!banner) return;
+    const hits = findWishlistShopMatches();
+    if (!hits.length) {
+      banner.classList.add('hidden');
+      banner.innerHTML = '';
+      return;
+    }
+    banner.classList.remove('hidden');
+    banner.innerHTML = `
+      <div class="wish-banner-title">⭐ СНАЙПЕР ВИШЛИСТА: ${hits.length} совпад. сегодня в магазине!</div>
+      <div class="wish-banner-chips">
+        ${hits.map((it) => `
+          <button class="wish-hit-chip" type="button" data-open-shop="${escHtml(it.id)}">
+            🎯 ${escHtml(it.name)} — ${fmtNum(it.final_price)} V
+          </button>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  function renderShopCardHtml(item) {
+    const owned = isShopItemOwned(item);
+    const inCart = isInCart(item.id);
+    const imgSrc = item.tile || item.fallback_icon || '';
+
+    const tlBadges = [];
+    if (item.discount_v > 0) {
+      tlBadges.push(`<span class="badge-discount">СКИДКА: ${fmtNum(item.discount_v)} В-БАКСОВ</span>`);
+    }
+    if (!item.is_debut && item.days_absent && item.days_absent >= 100) {
+      tlBadges.push(`<span class="badge-rare">⚡ ${item.days_absent} ДН.</span>`);
+    }
+    if (owned) {
+      tlBadges.push('<span class="badge-owned">✓ В шкафчике</span>');
     }
 
-    els.wishList.innerHTML = '';
-    if (!entries.length) {
-      els.wishList.innerHTML = '<p class="panel-note">Список желаний пуст. Добавляй предметы из магазина, «Скоро в игре» или удерживая карточку в базе.</p>';
+    const oldPriceHtml = item.regular_price > item.final_price
+      ? `<span class="price-old">${fmtNum(item.regular_price)}</span>`
+      : '';
+
+    const outDateHtml = item.out_date
+      ? `<span class="out-date ${item.leaving_soon ? 'leaving-soon' : ''}">${escHtml(item.out_date)}</span>`
+      : '';
+
+    return `
+      <article class="shop-card ${item.is_bundle ? 'is-bundle' : ''}" data-open-shop="${escHtml(item.id)}">
+        <img src="${escHtml(imgSrc)}" alt="${escHtml(item.name)}" loading="lazy" decoding="async">
+        <div class="card-shade"></div>
+        ${tlBadges.length ? `<div class="card-badges-tl">${tlBadges.join('')}</div>` : ''}
+        ${item.is_debut ? '<div class="ribbon-new">NEW!</div>' : ''}
+        <div class="card-info">
+          <div class="card-name">${escHtml(item.name)}</div>
+          <div class="card-price-row">
+            <span class="price-final"><span class="vbuck-dot">V</span>${fmtNum(item.final_price)}</span>
+            ${oldPriceHtml}
+            ${outDateHtml}
+          </div>
+        </div>
+        <button class="card-quick-cart ${inCart ? 'in-cart' : ''}" type="button" data-quick-cart="${escHtml(item.id)}" title="Добавить в корзину">
+          ${inCart ? '✓🛍' : '+🛍'}
+        </button>
+      </article>
+    `;
+  }
+
+  function getFilteredShopItems() {
+    if (!state.shopData || !state.shopData.items) return [];
+    const q = state.shopSearch.trim().toLowerCase();
+    return state.shopData.items.filter((it) => {
+      if (!state.showExtras && it.is_extra) return false;
+      if (state.newOnly && !it.is_debut && !(it.days_absent && it.days_absent >= 100)) return false;
+      if (q) {
+        const hay = `${it.name} ${it.en_name || ''} ${it.set || ''} ${it.section_name || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function sortCategoryItems(list) {
+    return list.slice().sort((a, b) => {
+      if (state.categorySort === 'price') {
+        if (b.final_price !== a.final_price) return b.final_price - a.final_price;
+        if (a.group_rank !== b.group_rank) return a.group_rank - b.group_rank;
+        return a.name.localeCompare(b.name, 'ru');
+      }
+      // Strict default: (group_rank, -finalPrice, name)
+      if (a.group_rank !== b.group_rank) return a.group_rank - b.group_rank;
+      if (b.final_price !== a.final_price) return b.final_price - a.final_price;
+      return a.name.localeCompare(b.name, 'ru');
+    });
+  }
+
+  function renderShop() {
+    const container = $('shopContainer');
+    if (!container) return;
+
+    if (!state.shopData || !state.shopData.items || !state.shopData.items.length) {
+      container.innerHTML = '<div class="empty-state">Данные магазина ещё не собраны. Запустите GitHub Actions workflow «Daily Fortnite Shop Hub».</div>';
       return;
     }
 
-    const frag = document.createDocumentFragment();
-    for (const [key, w] of entries) {
-      const row = document.createElement('div');
-      row.className = 'list-row';
-      row.innerHTML = `<img class="list-row-thumb" src="${w.icon || VBUCK_ICON}" alt="" referrerpolicy="no-referrer"><div class="list-row-info"><div class="list-row-name">${w.name || key}</div><div class="list-row-meta">${w.price ? fmtNum(w.price) + ' V' : '—'}${w.cat ? ' · ' + w.cat : ''}</div></div>`;
-      const rm = document.createElement('button');
-      rm.type = 'button';
-      rm.className = 'icon-btn danger';
-      rm.textContent = '✕';
-      rm.addEventListener('click', () => { delete state.wishlist[key]; persistWishlist(); renderWishlistView(); renderCatalog(); });
-      row.appendChild(rm);
-      frag.appendChild(row);
+    const filtered = getFilteredShopItems();
+    const filteredIds = new Set(filtered.map((x) => x.id));
+
+    if (!filtered.length) {
+      container.innerHTML = '<div class="empty-state">Ничего не найдено по выбранным фильтрам.</div>';
+      return;
     }
-    els.wishList.appendChild(frag);
+
+    if (state.shopMode === 'ingame') {
+      const blocks = [];
+      for (const sec of state.shopData.sections || []) {
+        if (!state.showExtras && sec.is_extra) continue;
+        const secItems = (sec.item_ids || [])
+          .filter((id) => filteredIds.has(id))
+          .map((id) => state.shopById.get(id))
+          .filter(Boolean);
+        if (!secItems.length) continue;
+
+        const c1 = sec.c1 || '#1e3a6e';
+        const c2 = sec.c2 || '#102040';
+        blocks.push(`
+          <section class="shop-section" style="background: linear-gradient(135deg, ${escHtml(c1)}, ${escHtml(c2)});">
+            <div class="section-head">
+              <h2 class="section-title">${escHtml(sec.name)}</h2>
+              <span class="section-count">${secItems.length}</span>
+            </div>
+            <div class="shop-grid">
+              ${secItems.map(renderShopCardHtml).join('')}
+            </div>
+          </section>
+        `);
+      }
+      container.innerHTML = blocks.join('') || '<div class="empty-state">Нет активных секций.</div>';
+      return;
+    }
+
+    // Category Mode
+    const cat = state.activeCategory;
+    if (cat === 'new') {
+      // Split into 5 structured subsections
+      const debuts = sortCategoryItems(filtered.filter((it) => it.is_debut));
+      const legendaryReturns = sortCategoryItems(filtered.filter((it) => !it.is_debut && (it.days_absent || 0) >= 300));
+      const rareReturns = sortCategoryItems(filtered.filter((it) => !it.is_debut && (it.days_absent || 0) >= 100 && (it.days_absent || 0) < 300));
+      const freshBundles = sortCategoryItems(filtered.filter((it) => it.is_bundle));
+      const discounts = sortCategoryItems(filtered.filter((it) => it.discount_v > 0));
+
+      const subGroups = [
+        { title: '★ Абсолютные новинки (Дебют)', list: debuts },
+        { title: '⚡ Легендарные возвраты (300+ дн.)', list: legendaryReturns },
+        { title: '🔥 Редкие возвраты (100–299 дн.)', list: rareReturns },
+        { title: '📦 Наборы дня', list: freshBundles },
+        { title: '💸 Выгодные скидки', list: discounts }
+      ];
+
+      const htmlParts = subGroups
+        .filter((g) => g.list.length > 0)
+        .map((g) => `
+          <div class="cat-subsection">
+            <h3 class="cat-sub-title">${g.title} <span class="section-count">${g.list.length}</span></h3>
+            <div class="shop-grid">${g.list.map(renderShopCardHtml).join('')}</div>
+          </div>
+        `);
+
+      container.innerHTML = htmlParts.join('') || '<div class="empty-state">В разделе новинок сегодня пусто.</div>';
+      return;
+    }
+
+    let list = filtered;
+    if (cat === 'bundle') list = filtered.filter((it) => it.is_bundle);
+    else if (cat !== 'all') list = filtered.filter((it) => !it.is_bundle && it.type === cat);
+
+    list = sortCategoryItems(list);
+    if (!list.length) {
+      container.innerHTML = '<div class="empty-state">В этой категории сегодня нет товаров.</div>';
+      return;
+    }
+
+    container.innerHTML = `<div class="shop-grid">${list.map(renderShopCardHtml).join('')}</div>`;
   }
 
-  els.wishAddFromBaseBtn.addEventListener('click', () => { state.lockerMode = 'browse'; els.lockerTabBrowse.classList.add('active'); els.lockerTabOwned.classList.remove('active'); switchView('locker'); showToast('Правый клик / удержание добавит предмет в вишлист'); });
-  els.wishExportSniperBtn.addEventListener('click', () => { downloadJson('wishlist.json', { items: Object.entries(state.wishlist).map(([k, w]) => w.cosmetic_id || k) }); showToast('Сохрани wishlist.json в корень репо для пушей'); });
-  els.wishShareBtn.addEventListener('click', () => {
-    const entries = Object.values(state.wishlist);
-    if (!entries.length) return showToast('Вишлист пуст');
-    shareText('Мой вишлист Fortnite:\n' + entries.map((w) => `★ ${w.name}${w.price ? ` (${fmtNum(w.price)} V)` : ''}`).join('\n'));
-  });
+  // ---------------------------------------------------------------------------
+  // Tab 2: Cart & DP Optimizer
+  // ---------------------------------------------------------------------------
 
-  // -------------------------------------------------------------------------
-  // VIEW 5: MORE (Upcoming, Archive, Auto-Loading Live Stats, Sellers & Backup)
-  // -------------------------------------------------------------------------
-  async function loadUpcomingData() {
-    if (state.upcomingData) return renderUpcoming();
+  function populateSellerDropdown() {
+    const sel = $('cartSellerSelect');
+    if (!sel) return;
+    const sellers = getAllSellers();
+    sel.innerHTML = sellers.map((s) => (
+      `<option value="${escHtml(s.id)}" ${s.id === state.selectedSellerId ? 'selected' : ''}>${escHtml(s.name)}</option>`
+    )).join('');
+  }
+
+  function renderCart() {
+    populateSellerDropdown();
+    const listEl = $('cartItemsList');
+    const dpEl = $('dpResultBox');
+    if (!listEl || !dpEl) return;
+
+    $('cartBalance').value = state.cartBalance;
+    $('cartOwnedDiscount').value = state.cartOwnedDiscount;
+    $('cartIncludeCrew').checked = state.cartIncludeCrew;
+
+    if (!state.cart.length) {
+      listEl.innerHTML = '<div class="empty-state">Корзина пуста. Нажмите «+🛍» на любой карточке магазина.</div>';
+      dpEl.innerHTML = '<div class="muted-line">Добавьте товары в корзину, чтобы рассчитать оптимальные паки V-Bucks.</div>';
+      return;
+    }
+
+    const totalV = state.cart.reduce((sum, it) => sum + (Number(it.final_price) || 0), 0);
+
+    listEl.innerHTML = state.cart.map((it) => `
+      <div class="cart-row">
+        <img src="${escHtml(it.tile || it.fallback_icon || '')}" alt="" loading="lazy">
+        <div class="cart-row-info">
+          <div class="cart-row-name">${escHtml(it.name)}</div>
+          <div class="cart-row-price">${fmtNum(it.final_price)} V-Bucks</div>
+        </div>
+        <button class="btn btn-ghost" type="button" data-remove-cart="${escHtml(it.id)}">✕</button>
+      </div>
+    `).join('') + `<div class="muted-line" style="margin-top:8px;">Итого в корзине: <strong>${fmtNum(totalV)} V-Bucks</strong></div>`;
+
+    const seller = getActiveSeller();
+    const res = optimizeVBucksPurchase(
+      totalV,
+      state.cartBalance,
+      state.cartOwnedDiscount,
+      seller,
+      state.cartIncludeCrew
+    );
+
+    const packLines = [];
+    if (res.best.usedCrew) {
+      packLines.push(`👑 Отряд Fortnite (+1 000 V) — ${fmtNum(res.best.crewRub)} ₽`);
+    }
+    for (const size of [13500, 5000, 2800, 1000]) {
+      const cnt = res.best.counts[size];
+      if (cnt > 0) {
+        packLines.push(`💎 ${cnt} × ${fmtNum(size)} V`);
+      }
+    }
+
+    const bestTry = rubToTry(res.best.totalRub);
+    const giftTry = rubToTry(res.giftRub);
+
+    dpEl.innerHTML = `
+      <div class="dp-grid">
+        <div class="stat-box">
+          <div class="stat-box-label">Нужно докупить</div>
+          <div class="stat-box-val">${fmtNum(res.neededV)} V</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-label">Оптимально паками</div>
+          <div class="stat-box-val">${fmtNum(res.best.totalRub)} ₽</div>
+          <div class="stat-box-label">≈ ${fmtNum(bestTry)} ₺ • остаток ${fmtNum(res.best.leftoverV)} V</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-label">Покупка подарком</div>
+          <div class="stat-box-val">${fmtNum(res.giftRub)} ₽</div>
+          <div class="stat-box-label">≈ ${fmtNum(giftTry)} ₺</div>
+        </div>
+      </div>
+      <div class="muted-line" style="margin-bottom:6px;">
+        <strong>Комбинация DP (${escHtml(seller.name)}):</strong>
+        ${packLines.length ? packLines.join(' + ') : 'Докупка не требуется — хватает текущего баланса!'}
+      </div>
+      <div class="dp-verdict">
+        ${res.neededV === 0
+          ? '✅ Вашего текущего баланса полностью хватает на всю корзину!'
+          : (res.packsBetter
+            ? `🏆 <strong>Паки выгоднее подарка</strong> на <strong>${fmtNum(res.savingsRub)} ₽</strong> (≈ ${fmtNum(res.savingsTry)} ₺), плюс останется ${fmtNum(res.best.leftoverV)} V на балансе.`
+            : `🎁 <strong>Подарок выгоднее паков</strong> на <strong>${fmtNum(res.savingsRub)} ₽</strong> (≈ ${fmtNum(res.savingsTry)} ₺).`)}
+      </div>
+    `;
+  }
+
+  function shareCartToTelegram() {
+    if (!state.cart.length) {
+      showToast('Корзина пуста');
+      return;
+    }
+    const seller = getActiveSeller();
+    const totalV = state.cart.reduce((s, x) => s + (Number(x.final_price) || 0), 0);
+    const res = optimizeVBucksPurchase(totalV, state.cartBalance, state.cartOwnedDiscount, seller, state.cartIncludeCrew);
+    const lines = [
+      '🛍 Моя корзина Fortnite Hub:',
+      ...state.cart.map((c) => `• ${c.name} — ${fmtNum(c.final_price)} V`),
+      `Итого: ${fmtNum(totalV)} V (к докупке: ${fmtNum(res.neededV)} V)`,
+      `Оптимально (${seller.name}): ${fmtNum(res.best.totalRub)} ₽ | Подарком: ${fmtNum(res.giftRub)} ₽`
+    ];
+    shareTextToTelegram(lines.join('\n'));
+  }
+
+  function shareTextToTelegram(text) {
+    const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(window.location.href.split('?')[0])}&text=${encodeURIComponent(text)}`;
+    if (tg && typeof tg.openTelegramLink === 'function') {
+      tg.openTelegramLink(shareUrl);
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => showToast('Скопировано в буфер обмена'));
+    } else {
+      window.open(shareUrl, '_blank');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 3: Safe Locker & Full Cosmetics Encyclopedia (IntersectionObserver 48-card chunks)
+  // ---------------------------------------------------------------------------
+
+  async function ensureCosmeticsLoaded() {
+    if (state.cosmeticsIndex) return;
+    const grid = $('lockerGrid');
+    if (grid && !grid.innerHTML) {
+      grid.innerHTML = '<div class="loading-state">Загружаем полную энциклопедию предметов...</div>';
+    }
     try {
-      const r = await fetch(`./upcoming_data.json?v=${Date.now()}`, { cache: 'no-store' });
-      state.upcomingData = r.ok ? await r.json() : { items: [] };
-    } catch (_) { state.upcomingData = { items: [] }; }
+      const resp = await fetch('cosmetics_index.json');
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const data = await resp.json();
+      state.cosmeticsIndex = data;
+      state.cosmeticsById.clear();
+      for (const item of data.items || []) {
+        state.cosmeticsById.set(item.i, item);
+        state.cosmeticsById.set(item.i.toLowerCase(), item);
+      }
+      populateBpSeasonSelect();
+    } catch (_) {
+      state.cosmeticsIndex = { items: [], sets: [], count: 0 };
+      populateBpSeasonSelect();
+    }
+  }
+
+  function populateBpSeasonSelect() {
+    const sel = $('bpSeasonSelect');
+    if (!sel) return;
+    const bpCounts = new Map();
+    for (const it of (state.cosmeticsIndex && state.cosmeticsIndex.items) || []) {
+      if (it.src === 'bp' && it.se) {
+        bpCounts.set(it.se, (bpCounts.get(it.se) || 0) + 1);
+      }
+    }
+    const seasons = [...CANONICAL_BP_SEASONS];
+    for (const s of bpCounts.keys()) {
+      if (!seasons.includes(s)) seasons.push(s);
+    }
+    sel.innerHTML = seasons.map((se) => {
+      const cnt = bpCounts.get(se) || 0;
+      const suffix = cnt > 0 ? ` (${cnt} предм.)` : '';
+      return `<option value="${escHtml(se)}">БП ${escHtml(se)}${suffix}</option>`;
+    }).join('');
+  }
+
+  function getSellerRubPer100V(seller) {
+    const p13500 = sellerPriceToRub(seller.packs[13500], seller.currency);
+    const p1000 = sellerPriceToRub(seller.packs[1000], seller.currency);
+    if (p13500 > 0) return p13500 / 135;
+    if (p1000 > 0) return p1000 / 10;
+    return 50;
+  }
+
+  function computeLockerValuation() {
+    let totalOwned = 0;
+    let shopVBucks = 0;
+    let bpCount = 0;
+    let crewCount = 0;
+    let packCount = 0;
+    let exclCount = 0;
+
+    for (const cid of state.locker) {
+      totalOwned++;
+      const meta = state.cosmeticsById.get(cid) || state.cosmeticsById.get(cid.toLowerCase());
+      if (!meta) continue;
+      if (meta.src === 'bp') { bpCount++; continue; }
+      if (meta.src === 'crew') { crewCount++; continue; }
+      if (meta.src === 'pack') { packCount++; continue; }
+      if (meta.src === 'excl') { exclCount++; continue; }
+
+      const exactPrice = Number(meta.p) || 0;
+      if (exactPrice > 0) {
+        shopVBucks += exactPrice;
+      } else {
+        shopVBucks += RARITY_FALLBACK_PRICE[meta.r] || 800;
+      }
+    }
+
+    const seller = getActiveSeller();
+    const rubPer100 = getSellerRubPer100V(seller);
+    const totalRub = (shopVBucks / 100) * rubPer100;
+    const totalTry = rubToTry(totalRub);
+
+    return {
+      totalOwned,
+      shopVBucks,
+      totalRub,
+      totalTry,
+      bpCount,
+      crewCount,
+      packCount,
+      exclCount,
+      sellerName: seller.name
+    };
+  }
+
+  function renderLockerSummary() {
+    const box = $('lockerSummary');
+    if (!box) return;
+    const v = computeLockerValuation();
+    box.innerHTML = `
+      <div class="stat-box">
+        <div class="stat-box-label">Предметов в шкафчике</div>
+        <div class="stat-box-val">${fmtNum(v.totalOwned)}</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-box-label">Магазинные (V-Bucks)</div>
+        <div class="stat-box-val">${fmtNum(v.shopVBucks)} V</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-box-label">Оценка в ₽ (${escHtml(v.sellerName)})</div>
+        <div class="stat-box-val">${fmtNum(v.totalRub)} ₽</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-box-label">Оценка в ₺ (TRY)</div>
+        <div class="stat-box-val">${fmtNum(v.totalTry)} ₺</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-box-label">Не из магазина (не накручивают цену)</div>
+        <div class="stat-box-val" style="font-size:13px;">БП: ${v.bpCount} • Отряд: ${v.crewCount} • Паки: ${v.packCount} • Экскл: ${v.exclCount}</div>
+      </div>
+    `;
+  }
+
+  function filterLockerCatalog() {
+    const items = (state.cosmeticsIndex && state.cosmeticsIndex.items) || [];
+    const q = ($('lockerSearch')?.value || '').trim().toLowerCase();
+    const t = $('lockerTypeFilter')?.value || 'all';
+    const src = $('lockerSourceFilter')?.value || 'all';
+    const rar = $('lockerRarityFilter')?.value || 'all';
+
+    state.lockerFiltered = items.filter((it) => {
+      if (state.lockerOnlyOwned && !isCosmeticOwned(it.i)) return false;
+      if (t !== 'all' && it.t !== t) return false;
+      if (src !== 'all' && it.src !== src) return false;
+      if (rar !== 'all' && it.r !== rar) return false;
+      if (q) {
+        const hay = `${it.n} ${it.st || ''} ${it.se || ''} ${it.i}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const countLine = $('lockerCountLine');
+    if (countLine) {
+      countLine.textContent = `Найдено: ${fmtNum(state.lockerFiltered.length)} из ${fmtNum(items.length)} предметов`;
+    }
+
+    const grid = $('lockerGrid');
+    if (grid) grid.innerHTML = '';
+    state.lockerRenderedCount = 0;
+    appendLockerChunk(48);
+  }
+
+  function createCatalogCardNode(it) {
+    const owned = isCosmeticOwned(it.i);
+    const card = document.createElement('article');
+    card.className = 'cat-card' + (owned ? ' owned' : '');
+    card.dataset.cosmeticId = it.i;
+
+    const priceLabel = it.src === 'shop'
+      ? (it.p > 0 ? `${fmtNum(it.p)} V` : 'Магазин')
+      : (SRC_LABELS[it.src] || it.src);
+
+    card.innerHTML = `
+      <div class="cat-thumb">
+        ${it.img ? `<img src="${escHtml(it.img)}" alt="${escHtml(it.n)}" loading="lazy" decoding="async">` : ''}
+        ${owned ? '<div class="card-badges-tl"><span class="badge-owned">✓ Мой</span></div>' : ''}
+      </div>
+      <div class="cat-meta">
+        <div class="cat-name">${escHtml(it.n)}</div>
+        <div class="cat-sub">
+          <span>${escHtml(priceLabel)}</span>
+          <span class="src-pill ${escHtml(it.src)}">${escHtml(it.se || TYPE_LABELS[it.t] || it.t)}</span>
+        </div>
+      </div>
+    `;
+    return card;
+  }
+
+  function appendLockerChunk(batchSize) {
+    const grid = $('lockerGrid');
+    if (!grid) return;
+    const total = state.lockerFiltered.length;
+    if (total === 0) {
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">Предметы не найдены.</div>';
+      return;
+    }
+    if (state.lockerRenderedCount >= total) return;
+
+    const end = Math.min(total, state.lockerRenderedCount + batchSize);
+    const frag = document.createDocumentFragment();
+    for (let i = state.lockerRenderedCount; i < end; i++) {
+      frag.appendChild(createCatalogCardNode(state.lockerFiltered[i]));
+    }
+    grid.appendChild(frag);
+    state.lockerRenderedCount = end;
+  }
+
+  function initLockerObserver() {
+    const sentinel = $('lockerSentinel');
+    if (!sentinel || !('IntersectionObserver' in window)) return;
+    if (state.lockerObserver) state.lockerObserver.disconnect();
+    state.lockerObserver = new IntersectionObserver((entries) => {
+      if (state.activeTab === 'locker' && entries.some((e) => e.isIntersecting)) {
+        appendLockerChunk(48);
+      }
+    }, { rootMargin: '280px' });
+    state.lockerObserver.observe(sentinel);
+  }
+
+  async function addFullBattlePassSeason() {
+    await ensureCosmeticsLoaded();
+    const season = $('bpSeasonSelect')?.value;
+    if (!season) return;
+    const items = (state.cosmeticsIndex && state.cosmeticsIndex.items) || [];
+    const bpIds = items.filter((it) => it.src === 'bp' && it.se === season).map((it) => it.i);
+    if (!bpIds.length) {
+      showToast(`Нет предметов БП для ${season} в текущей базе`);
+      return;
+    }
+    const added = toggleLockerIds(bpIds, true);
+    renderLockerSummary();
+    filterLockerCatalog();
+    showToast(`Добавлен БП ${season}: +${added} новых (всего ${bpIds.length})`);
+  }
+
+  function addFullSetToLocker(setName) {
+    if (!setName || !state.cosmeticsIndex) return;
+    const ids = (state.cosmeticsIndex.items || [])
+      .filter((it) => it.st === setName)
+      .map((it) => it.i);
+    if (!ids.length) {
+      showToast('Комплект не найден в энциклопедии');
+      return;
+    }
+    const added = toggleLockerIds(ids, true);
+    renderLockerSummary();
+    if (state.activeTab === 'shop') renderShop();
+    if (state.activeTab === 'locker') filterLockerCatalog();
+    showToast(`Комплект «${setName}»: +${added} в шкафчик (всего ${ids.length})`);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 4: Wishlist Sniper
+  // ---------------------------------------------------------------------------
+
+  function renderWishlistTab() {
+    const matchesBox = $('wishActiveMatches');
+    const grid = $('wishlistGrid');
+    if (!matchesBox || !grid) return;
+
+    const hits = findWishlistShopMatches();
+    if (hits.length) {
+      matchesBox.innerHTML = `
+        <div class="wish-banner" style="margin-bottom:14px;">
+          <div class="wish-banner-title">🎯 СЕЙЧАС В ПРОДАЖЕ (${hits.length})</div>
+          <div class="shop-grid" style="margin-top:8px;">
+            ${hits.map(renderShopCardHtml).join('')}
+          </div>
+        </div>
+      `;
+    } else {
+      matchesBox.innerHTML = '';
+    }
+
+    if (!state.wishlist.length) {
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">Вишлист пуст. Откройте любой предмет в магазине или энциклопедии и нажмите «⭐ В вишлист».</div>';
+      return;
+    }
+
+    grid.innerHTML = state.wishlist.map((w) => `
+      <article class="cat-card" data-open-wish="${escHtml(w.id)}">
+        <div class="cat-thumb">
+          ${w.image ? `<img src="${escHtml(w.image)}" alt="${escHtml(w.name)}" loading="lazy" decoding="async">` : ''}
+        </div>
+        <div class="cat-meta">
+          <div class="cat-name">${escHtml(w.name)}</div>
+          <div class="cat-sub">
+            <span>${escHtml(w.id)}</span>
+            <button class="btn btn-ghost" style="padding:2px 6px;font-size:11px;" type="button" data-remove-wish="${escHtml(w.id)}">✕</button>
+          </div>
+        </div>
+      </article>
+    `).join('');
+  }
+
+  function exportWishlistJson() {
+    const payload = {
+      items: state.wishlist.map((w) => ({ id: w.id, name: w.name }))
+    };
+    const jsonStr = JSON.stringify(payload, null, 2);
+    downloadJsonFile('wishlist.json', jsonStr);
+  }
+
+  function downloadJsonFile(filename, jsonStr) {
+    try {
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`Файл ${filename} сохранён`);
+    } catch (_) {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(jsonStr).then(() => showToast(`${filename} скопирован в буфер`));
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Tab 5: More (Upcoming, Archive, Live Player Stats, Sellers / Rates / Backup)
+  // ---------------------------------------------------------------------------
+
+  async function loadUpcoming() {
+    if (!state.upcomingData) {
+      try {
+        const resp = await fetch('upcoming_data.json');
+        if (resp.ok) state.upcomingData = await resp.json();
+      } catch (_) {
+        state.upcomingData = { items: [], build: '' };
+      }
+    }
     renderUpcoming();
   }
 
   function renderUpcoming() {
-    const d = state.upcomingData || { items: [] };
-    els.upcomingMeta.textContent = d.build ? `Патч: ${d.build} · Найдено: ${d.items.length} шт.` : `Найдено: ${d.items.length} шт.`;
-    els.upcomingGrid.innerHTML = '';
-    const frag = document.createDocumentFragment();
-    for (const it of d.items || []) {
-      const wished = Boolean(state.wishlist[it.cosmetic_id]);
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'mini-card' + (wished ? ' owned' : '');
-      card.innerHTML = `
-        <div class="mini-card-art">
-          <img class="mini-card-img" src="${it.icon || VBUCK_ICON}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
-          ${it.video ? '<span class="mini-video-badge">▶</span>' : ''}
-        </div>
-        <div class="mini-card-foot">
-          <div class="mini-card-name">${wished ? '★ ' : ''}${it.name}</div>
-          <div class="mini-card-meta"><span>${it.category_label}</span><span>${formatIndexPrice(it.est_price, it.price_flag)}</span></div>
-        </div>
-      `;
-      card.addEventListener('click', () => {
-        if (state.wishlist[it.cosmetic_id]) { delete state.wishlist[it.cosmetic_id]; showToast('Убрано из вишлиста'); }
-        else { state.wishlist[it.cosmetic_id] = { id: it.id, cosmetic_id: it.cosmetic_id, name: it.name, icon: it.icon, price: it.est_price, cat: it.category_label }; showToast(`★ «${it.name}» добавлен в вишлист`); }
-        persistWishlist();
-        renderUpcoming();
-      });
-      frag.appendChild(card);
-    }
-    els.upcomingGrid.appendChild(frag);
-  }
+    const badge = $('upcomingBuildBadge');
+    const grid = $('upcomingGrid');
+    if (!grid) return;
+    const data = state.upcomingData || { items: [], build: '' };
+    if (badge) badge.textContent = data.build ? `Патч ${data.build} (${data.items.length})` : `Новинки (${data.items.length})`;
 
-  async function loadArchiveIndex() {
-    if (!state.archiveIndex) {
-      try {
-        const r = await fetch(`./archive/index.json?v=${Date.now()}`, { cache: 'no-store' });
-        state.archiveIndex = r.ok ? await r.json() : { days: [] };
-      } catch (_) { state.archiveIndex = { days: [] }; }
-    }
-    const days = state.archiveIndex.days || [];
-    els.archiveDays.innerHTML = '';
-    if (!days.length) {
-      els.archiveContent.innerHTML = '<p class="panel-note">Архив начнёт наполняться автоматически после первого ежедневного запуска.</p>';
+    const q = ($('upcomingSearch')?.value || '').trim().toLowerCase();
+    const list = (data.items || []).filter((it) => !q || `${it.name} ${it.set || ''}`.toLowerCase().includes(q));
+    if (!list.length) {
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">Новинок патча пока нет.</div>';
       return;
     }
-    if (!state.activeArchiveDate) state.activeArchiveDate = days[0].date;
-    for (const d of days) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'archive-day-btn' + (d.date === state.activeArchiveDate ? ' active' : '');
-      btn.textContent = `${d.date_formatted} (${d.total})`;
-      btn.addEventListener('click', () => { state.activeArchiveDate = d.date; loadArchiveIndex(); });
-      els.archiveDays.appendChild(btn);
-    }
-    loadArchiveDay(state.activeArchiveDate);
+
+    grid.innerHTML = list.map((it) => `
+      <article class="cat-card" data-open-upcoming="${escHtml(it.id)}">
+        <div class="cat-thumb">
+          ${it.image ? `<img src="${escHtml(it.image)}" alt="${escHtml(it.name)}" loading="lazy" decoding="async">` : ''}
+        </div>
+        <div class="cat-meta">
+          <div class="cat-name">${escHtml(it.name)}</div>
+          <div class="cat-sub">
+            <span>${escHtml(TYPE_LABELS[it.type] || it.type_display || it.type)}</span>
+            <span class="src-pill">${escHtml(it.rarity)}</span>
+          </div>
+        </div>
+      </article>
+    `).join('');
   }
 
-  async function loadArchiveDay(dateStr) {
-    let snap = state.archiveDaysCache.get(dateStr);
-    if (!snap) {
-      els.archiveContent.innerHTML = '<div class="state-box"><div class="spinner"></div></div>';
+  async function loadArchiveIndex(preferredDate) {
+    if (!state.archiveDates.length) {
       try {
-        const r = await fetch(`./archive/${dateStr}.json`);
-        snap = r.ok ? await r.json() : null;
-        if (snap) state.archiveDaysCache.set(dateStr, snap);
+        const resp = await fetch('archive/index.json');
+        if (resp.ok) {
+          const data = await resp.json();
+          state.archiveDates = data.dates || [];
+        }
+      } catch (_) {
+        state.archiveDates = [];
+      }
+    }
+    const bar = $('archiveDateBar');
+    if (!bar) return;
+    if (!state.archiveDates.length) {
+      bar.innerHTML = '';
+      $('archiveContent').innerHTML = '<div class="empty-state">Архив начнёт наполняться после первого ежедневного запуска.</div>';
+      return;
+    }
+
+    const targetDate = preferredDate && state.archiveDates.includes(preferredDate)
+      ? preferredDate
+      : (state.activeArchiveDate || state.archiveDates[0]);
+
+    state.activeArchiveDate = targetDate;
+    bar.innerHTML = state.archiveDates.map((d) => `
+      <button class="cat-pill ${d === targetDate ? 'active' : ''}" type="button" data-archive-date="${escHtml(d)}">${escHtml(d)}</button>
+    `).join('');
+    await renderArchiveDate(targetDate);
+  }
+
+  async function renderArchiveDate(dateStr) {
+    const content = $('archiveContent');
+    if (!content) return;
+    content.innerHTML = '<div class="loading-state">Загружаем ротацию за ' + escHtml(dateStr) + '...</div>';
+
+    let snap = state.archiveCache.get(dateStr);
+    if (!snap) {
+      try {
+        const resp = await fetch(`archive/${dateStr}.json`);
+        if (resp.ok) {
+          snap = await resp.json();
+          state.archiveCache.set(dateStr, snap);
+        }
       } catch (_) {}
     }
-    if (!snap) { els.archiveContent.innerHTML = '<p class="panel-note">Снимок недоступен.</p>'; return; }
-    els.archiveContent.innerHTML = '';
-    const frag = document.createDocumentFragment();
-    for (const sec of CATEGORY_SECTIONS) {
-      const items = (snap.categories || {})[sec.key] || [];
-      if (!items.length) continue;
-      const block = document.createElement('div');
-      block.className = 'section-block';
-      block.innerHTML = `<div class="section-header"><h3 class="section-title">${sec.label}</h3><span class="section-count">${items.length} шт.</span></div>`;
-      const grid = document.createElement('div');
-      grid.className = 'mini-grid';
-      for (const it of items) {
-        const card = document.createElement('div');
-        card.className = 'mini-card';
-        card.innerHTML = `<div class="mini-card-art"><img class="mini-card-img" src="${it.img || VBUCK_ICON}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></div><div class="mini-card-foot"><div class="mini-card-name">${it.name}</div><div class="mini-card-meta"><span>${it.out_date || it.badge_text || ''}</span><span>${fmtNum(it.price)} V</span></div></div>`;
-        grid.appendChild(card);
+
+    if (!snap || !snap.items || !snap.items.length) {
+      content.innerHTML = '<div class="empty-state">Не удалось загрузить архив за ' + escHtml(dateStr) + '.</div>';
+      return;
+    }
+
+    const st = snap.stats || {};
+    content.innerHTML = `
+      <div class="muted-line">Ротация <strong>${escHtml(dateStr)}</strong> • Предложений: ${st.main_total || snap.items.length} • Дебютов: ${st.debuts || 0} • Редких: ${st.rare_returns || 0}</div>
+      <div class="catalog-grid">
+        ${snap.items.filter((x) => !x.is_extra).map((it) => `
+          <article class="cat-card" data-open-archive="${escHtml(dateStr)}|${escHtml(it.id)}">
+            <div class="cat-thumb">
+              ${it.image ? `<img src="${escHtml(it.image)}" alt="${escHtml(it.name)}" loading="lazy" decoding="async">` : ''}
+              ${it.is_debut ? '<div class="ribbon-new">NEW!</div>' : ''}
+            </div>
+            <div class="cat-meta">
+              <div class="cat-name">${escHtml(it.name)}</div>
+              <div class="cat-sub">
+                <span>${fmtNum(it.final_price)} V</span>
+                <span>${it.days_absent ? `⚡ ${it.days_absent} дн.` : escHtml(it.section_name || '')}</span>
+              </div>
+            </div>
+          </article>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  async function fetchLivePlayerStats(silent) {
+    const box = $('statsResult');
+    const nick = (state.statsConfig.nick || '').trim();
+    const apiKey = (state.statsConfig.apiKey || '').trim();
+
+    if ($('statsNickInput')) $('statsNickInput').value = nick;
+    if ($('statsApiKeyInput')) $('statsApiKeyInput').value = apiKey;
+
+    if (!nick || !apiKey) {
+      if (box) {
+        box.innerHTML = '<div class="empty-state">Укажите Epic Games ник и бесплатный ключ fortnite-api.com выше — они сохранятся в CloudStorage и будут загружаться автоматически.</div>';
       }
-      block.appendChild(grid);
-      frag.appendChild(block);
+      return;
     }
-    els.archiveContent.appendChild(frag);
-  }
 
-  // Live Auto-Loading Public Stats
-  async function fetchPublicStats() {
-    const nick = els.statsNick.value.trim();
-    const apiKey = els.statsKey.value.trim();
-    state.prefs.lastNick = nick;
-    state.prefs.statsApiKey = apiKey;
-    persistPrefs();
-    if (!nick || !apiKey) return showToast('Укажи никнейм и ключ fortnite-api.com');
+    if (box && !silent) {
+      box.innerHTML = '<div class="loading-state">Загружаем статистику ' + escHtml(nick) + '...</div>';
+    }
 
-    state.statsLoadedOnce = true;
-    els.statsResult.innerHTML = '<div class="state-box"><div class="spinner"></div></div>';
     try {
-      const resp = await fetch(`https://fortnite-api.com/v2/stats/br/v2?name=${encodeURIComponent(nick)}`, { headers: { Authorization: apiKey } });
+      const url = `https://fortnite-api.com/v2/stats/br/v2?name=${encodeURIComponent(nick)}`;
+      const resp = await fetch(url, {
+        headers: { Authorization: apiKey }
+      });
       const json = await resp.json();
-      if (!resp.ok || !json.data) throw new Error(json.error || `HTTP ${resp.status}`);
-      const all = (json.data.stats && json.data.stats.all) || {};
-      const ov = all.overall || {};
-      const bp = json.data.battlePass || {};
-      const hours = Math.round((ov.minutesPlayed || 0) / 60);
-      const modeRow = (label, m) => m ? `<span class="breakdown-chip">${label}: <b>${fmtNum(m.wins || 0)}</b> побед · K/D <b>${(m.kd || 0).toFixed(2)}</b></span>` : '';
-      els.statsResult.innerHTML = `
-        <div class="kpi-grid">
-          <div class="kpi-card"><div class="kpi-label">Уровень БП</div><div class="kpi-value">${bp.level || 0}</div><div class="kpi-sub">${json.data.account?.name || nick}</div></div>
-          <div class="kpi-card"><div class="kpi-label">Побед</div><div class="kpi-value">${fmtNum(ov.wins || 0)}</div><div class="kpi-sub">Винрейт ${(ov.winRate || 0).toFixed(1)}%</div></div>
-          <div class="kpi-card"><div class="kpi-label">K/D</div><div class="kpi-value">${(ov.kd || 0).toFixed(2)}</div><div class="kpi-sub">${fmtNum(ov.kills || 0)} убийств</div></div>
-          <div class="kpi-card"><div class="kpi-label">Время в игре</div><div class="kpi-value">${fmtNum(hours)} ч</div><div class="kpi-sub">${fmtNum(ov.matches || 0)} матчей</div></div>
-        </div>
-        <div class="breakdown-chips">
-          ${modeRow('Solo', all.solo)}
-          ${modeRow('Duo', all.duo)}
-          ${modeRow('Squad', all.squad)}
-        </div>
-      `;
-    } catch (err) {
-      els.statsResult.innerHTML = `<p class="panel-note" style="color:#FCA5A5">Ошибка: ${err.message}</p>`;
-    }
-  }
-  els.statsFetchBtn.addEventListener('click', fetchPublicStats);
 
-  function renderSettingsView() {
-    els.fxMeta.textContent = `Автокурс (${state.rates.source || 'default'}): 1 USD = ${state.rates.usd_to_rub} ₽ · 1 TRY = ${state.rates.try_to_rub} ₽`;
-    els.fxTryRub.value = String(getTryToRub());
-    els.sellersList.innerHTML = '';
-    for (const s of state.prefs.sellers) {
-      const card = document.createElement('div');
-      card.className = 'seller-card';
-      card.innerHTML = `
-        <div class="seller-head">
-          <input class="input" data-f="name" value="${s.name}" placeholder="Название продавца">
-          <button type="button" class="icon-btn danger" data-del="1">Удалить</button>
-        </div>
-        <div class="form-grid">
-          <label class="field"><span class="field-label">Ссылка (FunPay / Telegram-бот)</span><input class="input" data-f="url" value="${s.url || ''}" placeholder="https://..."></label>
-          <label class="field"><span class="field-label">Подарок (₽ за 100 V-Bucks)</span><input class="input" type="number" data-f="giftPer100" value="${s.giftPer100 || 40}"></label>
-        </div>
-        <div class="seller-grid">
-          <label class="field"><span class="field-label">1 000 V (₽)</span><input class="input" type="number" data-f="p1000" value="${s.p1000 || 0}"></label>
-          <label class="field"><span class="field-label">2 800 V (₽)</span><input class="input" type="number" data-f="p2800" value="${s.p2800 || 0}"></label>
-          <label class="field"><span class="field-label">5 000 V (₽)</span><input class="input" type="number" data-f="p5000" value="${s.p5000 || 0}"></label>
-          <label class="field"><span class="field-label">13 500 V (₽)</span><input class="input" type="number" data-f="p13500" value="${s.p13500 || 0}"></label>
-        </div>
-      `;
-      card.querySelectorAll('input[data-f]').forEach((inp) => {
-        inp.addEventListener('change', () => {
-          s[inp.dataset.f] = inp.type === 'number' ? Number(inp.value || 0) : inp.value.trim();
-          persistPrefs();
-          showToast('Прайс сохранён');
-        });
-      });
-      card.querySelector('[data-del]').addEventListener('click', () => {
-        if (state.prefs.sellers.length <= 1) return showToast('Нужен хотя бы 1 продавец');
-        state.prefs.sellers = state.prefs.sellers.filter((x) => x.id !== s.id);
-        persistPrefs();
-        renderSettingsView();
-      });
-      els.sellersList.appendChild(card);
+      if (!resp.ok || !json.data) {
+        let reason = json.error || `Ошибка HTTP ${resp.status}`;
+        if (resp.status === 401) reason = 'Неверный API-ключ fortnite-api.com.';
+        if (resp.status === 403) reason = 'Статистика аккаунта скрыта в настройках приватности Fortnite.';
+        if (resp.status === 404) reason = 'Игрок с таким ником не найден.';
+        if (box) box.innerHTML = `<div class="empty-state">⚠ ${escHtml(reason)}</div>`;
+        return;
+      }
+
+      state.statsCache = json.data;
+      renderPlayerStatsData(json.data);
+    } catch (_) {
+      if (box) box.innerHTML = '<div class="empty-state">Не удалось подключиться к fortnite-api.com.</div>';
     }
   }
 
-  els.fxTryRub.addEventListener('change', (e) => { const v = parseFloat(e.target.value); state.prefs.customTryToRub = v > 0 ? v : null; persistPrefs(); showToast('Курс TRY сохранён'); });
-  els.fxResetBtn.addEventListener('click', () => { state.prefs.customTryToRub = null; persistPrefs(); renderSettingsView(); showToast('Сброшено к автокурсу'); });
-  els.sellerAddBtn.addEventListener('click', () => { state.prefs.sellers.push({ id: `seller_${Date.now()}`, name: 'Новый продавец', url: '', p1000: 600, p2800: 1550, p5000: 2500, p13500: 6000, crew: 620, giftPer100: 38 }); persistPrefs(); renderSettingsView(); });
-  els.backupExportBtn.addEventListener('click', () => { downloadJson('fortnite_hub_full_backup.json', { version: 5, exported_at: new Date().toISOString(), cart: state.cart, wishlist: state.wishlist, locker: Array.from(state.lockerSet), prefs: state.prefs }); showToast('Полный бэкап скачан'); });
-  els.backupImportInput.addEventListener('change', (e) => {
-    const file = e.target.files && e.target.files[0];
+  function renderPlayerStatsData(d) {
+    const box = $('statsResult');
+    if (!box || !d) return;
+    const all = (d.stats && d.stats.all && d.stats.all.overall) || {};
+    const bp = d.battlePass || {};
+    const hours = Math.round((Number(all.minutesPlayed) || 0) / 60);
+
+    const modes = [
+      { key: 'solo', label: '👤 Solo' },
+      { key: 'duo', label: '👥 Duo' },
+      { key: 'squad', label: '👨‍👩‍👧‍👦 Squad' }
+    ];
+
+    box.innerHTML = `
+      <div class="card-panel">
+        <h3 class="sub-heading">🎮 ${escHtml((d.account && d.account.name) || state.statsConfig.nick)}</h3>
+        <div class="dp-grid">
+          <div class="stat-box"><div class="stat-box-label">Уровень БП</div><div class="stat-box-val">${fmtNum(bp.level || 0)}</div></div>
+          <div class="stat-box"><div class="stat-box-label">Победы</div><div class="stat-box-val">${fmtNum(all.wins || 0)}</div></div>
+          <div class="stat-box"><div class="stat-box-label">K/D</div><div class="stat-box-val">${Number(all.kd || 0).toFixed(2)}</div></div>
+          <div class="stat-box"><div class="stat-box-label">Винрейт</div><div class="stat-box-val">${Number(all.winRate || 0).toFixed(1)}%</div></div>
+          <div class="stat-box"><div class="stat-box-label">Часов в игре</div><div class="stat-box-val">${fmtNum(hours)} ч</div></div>
+          <div class="stat-box"><div class="stat-box-label">Матчей / Киллов</div><div class="stat-box-val" style="font-size:14px;">${fmtNum(all.matches || 0)} / ${fmtNum(all.kills || 0)}</div></div>
+        </div>
+        <div class="stats-modes-grid">
+          ${modes.map((m) => {
+            const ms = (d.stats && d.stats.all && d.stats.all[m.key]) || {};
+            return `
+              <div class="stat-box">
+                <div class="sub-heading" style="margin-bottom:6px;">${m.label}</div>
+                <div class="muted-line" style="margin:0;">
+                  Победы: <strong>${fmtNum(ms.wins || 0)}</strong> • K/D: <strong>${Number(ms.kd || 0).toFixed(2)}</strong><br>
+                  Винрейт: <strong>${Number(ms.winRate || 0).toFixed(1)}%</strong> • Матчи: ${fmtNum(ms.matches || 0)}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderSettingsSubtab() {
+    const ratesBox = $('ratesDisplay');
+    if (ratesBox) {
+      ratesBox.innerHTML = `
+        <div class="stat-box"><div class="stat-box-label">USD → RUB</div><div class="stat-box-val">${Number(state.rates.USD_RUB).toFixed(2)} ₽</div></div>
+        <div class="stat-box"><div class="stat-box-label">USD → TRY</div><div class="stat-box-val">${Number(state.rates.USD_TRY).toFixed(2)} ₺</div></div>
+        <div class="stat-box"><div class="stat-box-label">TRY → RUB</div><div class="stat-box-val">${Number(state.rates.TRY_RUB).toFixed(2)} ₽</div></div>
+      `;
+    }
+
+    const list = $('sellersList');
+    if (list) {
+      const sellers = getAllSellers();
+      list.innerHTML = sellers.map((s) => {
+        const cur = s.currency === 'TRY' ? '₺' : '₽';
+        return `
+          <div class="seller-item">
+            <div>
+              <strong>${escHtml(s.name)}</strong>
+              <div class="panel-subtitle">1000V: ${s.packs[1000]}${cur} • 2800V: ${s.packs[2800]}${cur} • 5000V: ${s.packs[5000]}${cur} • 13500V: ${s.packs[13500]}${cur} • Подарок/100V: ${s.gift100}${cur}</div>
+            </div>
+            ${s.builtin ? '<span class="src-pill">Базовый</span>' : `<button class="btn btn-danger" type="button" data-del-seller="${escHtml(s.id)}">Удалить</button>`}
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  function exportFullBackup() {
+    const backup = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      locker: Array.from(state.locker),
+      wishlist: state.wishlist,
+      cart: state.cart,
+      customSellers: state.customSellers,
+      selectedSellerId: state.selectedSellerId,
+      statsConfig: state.statsConfig
+    };
+    downloadJsonFile(`fortnite_hub_backup_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup, null, 2));
+  }
+
+  function importFullBackup(file) {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result || '{}'));
-        if (Array.isArray(parsed.cart)) state.cart = parsed.cart;
-        if (parsed.wishlist && typeof parsed.wishlist === 'object') state.wishlist = parsed.wishlist;
-        if (Array.isArray(parsed.locker)) state.lockerSet = new Set(parsed.locker);
-        if (Array.isArray(parsed.owned_ids)) state.lockerSet = new Set(parsed.owned_ids);
-        if (parsed.prefs && typeof parsed.prefs === 'object') state.prefs = { ...state.prefs, ...parsed.prefs };
-        persistCart(); persistWishlist(); persistLocker(); persistPrefs();
-        renderCatalog(); renderSettingsView();
-        showToast('Бэкап восстановлен!');
-      } catch (_) { showToast('Ошибка: некорректный JSON'); }
+        const data = JSON.parse(String(reader.result || '{}'));
+        if (Array.isArray(data.locker)) state.locker = new Set(data.locker);
+        if (Array.isArray(data.wishlist)) state.wishlist = data.wishlist;
+        if (Array.isArray(data.cart)) state.cart = data.cart;
+        if (Array.isArray(data.customSellers)) state.customSellers = data.customSellers;
+        if (data.selectedSellerId) state.selectedSellerId = data.selectedSellerId;
+        if (data.statsConfig && typeof data.statsConfig === 'object') state.statsConfig = data.statsConfig;
+        saveUserState();
+        updateBadges();
+        renderShop();
+        renderCart();
+        renderLockerSummary();
+        renderWishlistTab();
+        renderSettingsSubtab();
+        showToast('✅ Бэкап успешно восстановлен');
+      } catch (_) {
+        showToast('Ошибка: некорректный JSON-файл');
+      }
     };
     reader.readAsText(file);
-  });
+  }
 
-  // -------------------------------------------------------------------------
-  // Global Listeners & Hotkeys (RedmiBook 16 2024: /, Esc, 1-5)
-  // -------------------------------------------------------------------------
-  document.querySelectorAll('[data-view]').forEach((btn) => btn.addEventListener('click', () => switchView(btn.dataset.view)));
-  document.querySelectorAll('[data-more]').forEach((btn) => btn.addEventListener('click', () => switchMorePane(btn.dataset.more)));
-  els.modalBackdrop.addEventListener('click', closeModal);
-  els.modalClose.addEventListener('click', closeModal);
+  // ---------------------------------------------------------------------------
+  // Item Detail Modal + Native HTML5 Video Preview (ZERO YouTube iframe!)
+  // ---------------------------------------------------------------------------
 
-  const VIEW_HOTKEYS = { '1': 'shop', '2': 'cart', '3': 'locker', '4': 'wishlist', '5': 'more' };
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { closeModal(); return; }
-    if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'SELECT')) return;
-    if (e.key === '/') {
-      e.preventDefault();
-      if (state.view === 'shop') els.searchInput.focus();
-      else if (state.view === 'locker') els.lockerSearch.focus();
-    } else if (VIEW_HOTKEYS[e.key]) {
-      switchView(VIEW_HOTKEYS[e.key]);
+  function closeModal() {
+    const modal = $('itemModal');
+    if (!modal) return;
+    // Free any active video decoder immediately
+    const vid = modal.querySelector('video');
+    if (vid) {
+      try {
+        vid.pause();
+        vid.removeAttribute('src');
+        vid.innerHTML = '';
+        vid.load();
+      } catch (_) {}
     }
-  });
+    modal.classList.add('hidden');
+  }
 
-  els.gridToggleBtn.addEventListener('click', () => {
-    state.grid2x = !state.grid2x;
-    document.body.classList.toggle('grid-2x', state.grid2x);
-    els.gridToggleBtn.classList.toggle('active', state.grid2x);
-    els.gridToggleBtn.querySelector('.grid-toggle-label').textContent = state.grid2x ? '2×' : '3×';
-    hapticSelection();
-  });
+  function openItemModal(opts) {
+    const modal = $('itemModal');
+    const body = $('modalBody');
+    if (!modal || !body) return;
 
-  els.sortRarityBtn.addEventListener('click', () => { state.sortMode = 'rarity_price'; els.sortRarityBtn.classList.add('active'); els.sortPriceBtn.classList.remove('active'); hapticSelection(); renderCatalog(); });
-  els.sortPriceBtn.addEventListener('click', () => { state.sortMode = 'price_only'; els.sortPriceBtn.classList.add('active'); els.sortRarityBtn.classList.remove('active'); hapticSelection(); renderCatalog(); });
+    const id = opts.cosmetic_id || opts.id;
+    const ids = opts.cosmetic_ids && opts.cosmetic_ids.length ? opts.cosmetic_ids : [id];
+    const owned = ids.every((cid) => isCosmeticOwned(cid));
+    const wished = isInWishlist(id);
+    const inShop = state.shopById.has(opts.id);
+    const inCart = inShop && isInCart(opts.id);
+    const fnggId = opts.fngg_id || '';
+    const heroImg = opts.tile || opts.image || opts.fallback_icon || '';
 
-  let searchTimer = null;
-  els.searchInput.addEventListener('input', (e) => {
-    state.searchQuery = e.target.value;
-    els.searchClear.classList.toggle('hidden', !state.searchQuery);
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(renderCatalog, 100);
-  });
-  els.searchClear.addEventListener('click', () => { state.searchQuery = ''; els.searchInput.value = ''; els.searchClear.classList.add('hidden'); els.searchInput.focus(); renderCatalog(); });
-  els.onlyNewCheckbox.addEventListener('change', (e) => { state.onlyNew = e.target.checked; hapticSelection(); renderCatalog(); });
-  els.showExtrasCheckbox.addEventListener('change', (e) => { state.showExtras = e.target.checked; hapticSelection(); if (state.shopMode === 'categories') renderTabs(); renderCatalog(); });
-  els.retryBtn.addEventListener('click', loadShopData);
+    const historyLine = opts.is_debut
+      ? '★ ДЕБЮТ (новинка)'
+      : (opts.days_absent
+        ? `⚡ Отсутствовал ${opts.days_absent} дн.`
+        : (opts.last_seen ? `Посл. раз: ${opts.last_seen}` : '—'));
 
-  // -------------------------------------------------------------------------
-  // Boot
-  // -------------------------------------------------------------------------
-  async function loadShopData() {
-    els.loadingState.classList.remove('hidden');
-    els.errorState.classList.add('hidden');
-    els.emptyState.classList.add('hidden');
-    els.catalogRoot.innerHTML = '';
+    const bundleHtml = opts.bundle_items && opts.bundle_items.length
+      ? `
+        <div class="mini-heading">Состав набора (${opts.bundle_items.length}):</div>
+        <div class="bundle-children">
+          ${opts.bundle_items.map((bi) => `
+            <div class="bundle-child">
+              ${bi.image ? `<img src="${escHtml(bi.image)}" alt="" loading="lazy">` : ''}
+              <span>${escHtml(bi.name)}</span>
+            </div>
+          `).join('')}
+        </div>
+      `
+      : '';
 
-    try {
-      const resp = await fetch(`./shop_data.json?v=${Date.now()}`, { cache: 'no-store' });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
-      state.data = data;
+    body.innerHTML = `
+      ${heroImg ? `<img class="modal-hero" src="${escHtml(heroImg)}" alt="${escHtml(opts.name)}">` : ''}
+      <h2 class="panel-title" style="margin-bottom:4px;">${escHtml(opts.name)}</h2>
+      ${opts.description ? `<p class="panel-subtitle" style="margin-bottom:10px;">${escHtml(opts.description)}</p>` : ''}
 
-      state.shopById.clear();
-      for (const cat of Object.keys(data.categories || {})) {
-        for (const it of data.categories[cat] || []) state.shopById.set(it.id, it);
-      }
+      <div id="modalVideoArea">
+        ${fnggId ? `<button id="playVideoPreviewBtn" class="btn btn-primary" type="button" style="width:100%;margin-bottom:10px;">▶ Видео-обзор</button>` : ''}
+      </div>
 
-      els.shopDate.textContent = data.date_formatted ? `Обновлено: ${data.date_formatted}` : `Дата: ${data.date || '—'}`;
-      const hasNewToday = Array.isArray(data.new_today) && data.new_today.length > 0;
-      state.activeTab = hasNewToday ? 'new_today' : 'bundles';
+      <div class="modal-meta-grid">
+        <div class="stat-box">
+          <div class="stat-box-label">Цена</div>
+          <div class="stat-box-val">${opts.final_price > 0 ? `${fmtNum(opts.final_price)} V` : (SRC_LABELS[opts.src] || '—')}</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-label">История магазина</div>
+          <div class="stat-box-val" style="font-size:14px;">${escHtml(historyLine)}</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-label">Редкость / Серия</div>
+          <div class="stat-box-val" style="font-size:14px;">${escHtml(opts.series || opts.rarity || '—')}</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-box-label">Уходит / Появлений</div>
+          <div class="stat-box-val" style="font-size:14px;">${opts.out_date ? `До ${escHtml(opts.out_date)}` : '—'} • ${opts.appearances || 1} раз</div>
+        </div>
+      </div>
 
-      els.loadingState.classList.add('hidden');
-      renderCatalog();
-    } catch (err) {
-      els.loadingState.classList.add('hidden');
-      els.errorMessage.textContent = `Ошибка: ${err.message}`;
-      els.errorState.classList.remove('hidden');
+      ${opts.set ? `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--surface-2);padding:8px 10px;border-radius:9px;margin-bottom:10px;">
+          <span style="font-size:12px;">Комплект: <strong>${escHtml(opts.set)}</strong></span>
+          <button id="modalAddSetBtn" class="btn btn-accent" style="padding:5px 9px;font-size:11px;" type="button">+ Весь комплект в шкафчик</button>
+        </div>
+      ` : ''}
+
+      ${bundleHtml}
+
+      <div class="modal-actions">
+        ${inShop ? `<button id="modalCartBtn" class="btn ${inCart ? 'btn-accent' : 'btn-primary'}" type="button">${inCart ? '✓ В корзине' : '+ В корзину'}</button>` : ''}
+        <button id="modalLockerBtn" class="btn ${owned ? 'btn-accent' : 'btn-ghost'}" type="button">${owned ? '✓ В шкафчике' : '🎒 Добавить в шкафчик'}</button>
+        <button id="modalWishBtn" class="btn ${wished ? 'btn-danger' : 'btn-ghost'}" type="button">${wished ? '★ Убрать из вишлиста' : '⭐ В вишлист'}</button>
+      </div>
+    `;
+
+    // Bind lazy native HTML5 video preview (strictly fortnite.gg MP4/WebM, zero YouTube)
+    const playBtn = $('playVideoPreviewBtn');
+    if (playBtn && fnggId) {
+      playBtn.addEventListener('click', () => {
+        const area = $('modalVideoArea');
+        if (!area) return;
+        const mp4 = `https://fortnite.gg/img/items/${encodeURIComponent(fnggId)}/vid.mp4`;
+        const webm = `https://fortnite.gg/img/items/${encodeURIComponent(fnggId)}/vid.webm`;
+
+        area.innerHTML = '';
+        const wrap = document.createElement('div');
+        wrap.className = 'modal-video-wrap';
+        const video = document.createElement('video');
+        video.controls = true;
+        video.playsInline = true;
+        video.autoplay = true;
+        video.loop = true;
+        video.muted = false;
+        video.setAttribute('referrerpolicy', 'no-referrer');
+
+        const s1 = document.createElement('source');
+        s1.src = mp4;
+        s1.type = 'video/mp4';
+
+        const s2 = document.createElement('source');
+        s2.src = webm;
+        s2.type = 'video/webm';
+
+        // If last fallback source fails, cleanly hide video player — zero broken players!
+        let videoFailed = false;
+        const handleVideoUnavailable = () => {
+          if (videoFailed) return;
+          videoFailed = true;
+          wrap.remove();
+          showToast('Видео-превью для этого предмета отсутствует');
+        };
+        s2.addEventListener('error', handleVideoUnavailable);
+        video.addEventListener('error', handleVideoUnavailable);
+
+        video.appendChild(s1);
+        video.appendChild(s2);
+        wrap.appendChild(video);
+        area.appendChild(wrap);
+
+        const playPromise = video.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {
+            video.muted = true;
+            video.play().catch(() => {});
+          });
+        }
+      });
+    }
+
+    const cartBtn = $('modalCartBtn');
+    if (cartBtn && inShop) {
+      cartBtn.addEventListener('click', () => {
+        toggleCartItem(state.shopById.get(opts.id));
+        const nowInCart = isInCart(opts.id);
+        cartBtn.textContent = nowInCart ? '✓ В корзине' : '+ В корзину';
+        cartBtn.className = 'btn ' + (nowInCart ? 'btn-accent' : 'btn-primary');
+      });
+    }
+
+    const lockerBtn = $('modalLockerBtn');
+    if (lockerBtn) {
+      lockerBtn.addEventListener('click', () => {
+        const currentlyOwned = ids.every((cid) => isCosmeticOwned(cid));
+        toggleLockerIds(ids, !currentlyOwned);
+        const nowOwned = !currentlyOwned;
+        lockerBtn.textContent = nowOwned ? '✓ В шкафчике' : '🎒 Добавить в шкафчик';
+        lockerBtn.className = 'btn ' + (nowOwned ? 'btn-accent' : 'btn-ghost');
+        renderLockerSummary();
+        if (state.activeTab === 'shop') renderShop();
+        if (state.activeTab === 'locker') filterLockerCatalog();
+        showToast(nowOwned ? 'Добавлено в шкафчик' : 'Убрано из шкафчика');
+      });
+    }
+
+    const wishBtn = $('modalWishBtn');
+    if (wishBtn) {
+      wishBtn.addEventListener('click', () => {
+        toggleWishlistItem({
+          id,
+          name: opts.name,
+          image: opts.fallback_icon || opts.image || opts.tile || '',
+          fngg_id: fnggId,
+          rarity: opts.rarity
+        });
+        const nowWished = isInWishlist(id);
+        wishBtn.textContent = nowWished ? '★ Убрать из вишлиста' : '⭐ В вишлист';
+        wishBtn.className = 'btn ' + (nowWished ? 'btn-danger' : 'btn-ghost');
+      });
+    }
+
+    const addSetBtn = $('modalAddSetBtn');
+    if (addSetBtn && opts.set) {
+      addSetBtn.addEventListener('click', async () => {
+        await ensureCosmeticsLoaded();
+        addFullSetToLocker(opts.set);
+      });
+    }
+
+    modal.classList.remove('hidden');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Navigation & Global Event Binding
+  // ---------------------------------------------------------------------------
+
+  async function switchTab(tabName) {
+    state.activeTab = tabName;
+    document.querySelectorAll('.tab-panel').forEach((p) => {
+      p.classList.toggle('active', p.id === `tab-${tabName}`);
+    });
+    document.querySelectorAll('[data-tab]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tab === tabName);
+    });
+
+    if (tabName === 'shop') {
+      renderShop();
+    } else if (tabName === 'cart') {
+      renderCart();
+    } else if (tabName === 'locker') {
+      await ensureCosmeticsLoaded();
+      renderLockerSummary();
+      filterLockerCatalog();
+      initLockerObserver();
+    } else if (tabName === 'wishlist') {
+      renderWishlistTab();
+    } else if (tabName === 'more') {
+      renderSettingsSubtab();
+      loadUpcoming();
     }
   }
 
-  Promise.all([loadUserState(), loadShopData()]).then(() => {
-    if (state.data) renderCatalog();
-  });
+  function switchMoreSubtab(sub) {
+    document.querySelectorAll('[data-more-sub]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.moreSub === sub);
+    });
+    document.querySelectorAll('.more-panel').forEach((p) => {
+      p.classList.toggle('active', p.id === `more-${sub}`);
+    });
+    if (sub === 'upcoming') loadUpcoming();
+    if (sub === 'archive') loadArchiveIndex();
+    if (sub === 'stats' && !state.statsCache) fetchLivePlayerStats(false);
+    if (sub === 'settings') renderSettingsSubtab();
+  }
+
+  function bindEvents() {
+    // Primary nav tabs (desktop + mobile)
+    document.querySelectorAll('[data-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // Shop mode switcher
+    $('modeInGameBtn').addEventListener('click', () => {
+      state.shopMode = 'ingame';
+      $('modeInGameBtn').classList.add('active');
+      $('modeCategoryBtn').classList.remove('active');
+      $('categoryBar').classList.add('hidden');
+      renderShop();
+    });
+
+    $('modeCategoryBtn').addEventListener('click', () => {
+      state.shopMode = 'category';
+      $('modeCategoryBtn').classList.add('active');
+      $('modeInGameBtn').classList.remove('active');
+      $('categoryBar').classList.remove('hidden');
+      renderShop();
+    });
+
+    $('toggleNewOnly').addEventListener('change', (e) => {
+      state.newOnly = e.target.checked;
+      renderShop();
+    });
+
+    $('toggleExtras').addEventListener('change', (e) => {
+      state.showExtras = e.target.checked;
+      renderShop();
+    });
+
+    let shopSearchDebounce = null;
+    $('shopSearch').addEventListener('input', (e) => {
+      clearTimeout(shopSearchDebounce);
+      shopSearchDebounce = setTimeout(() => {
+        state.shopSearch = e.target.value;
+        renderShop();
+      }, 120);
+    });
+
+    $('categoryPills').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-cat]');
+      if (!btn) return;
+      state.activeCategory = btn.dataset.cat;
+      document.querySelectorAll('#categoryPills .cat-pill').forEach((p) => {
+        p.classList.toggle('active', p.dataset.cat === state.activeCategory);
+      });
+      renderShop();
+    });
+
+    $('categorySortBtn').addEventListener('click', () => {
+      state.categorySort = state.categorySort === 'rarity' ? 'price' : 'rarity';
+      $('categorySortBtn').textContent = state.categorySort === 'rarity' ? 'Редкость ↓' : 'Цена ↓';
+      renderShop();
+    });
+
+    // Delegated clicks inside Shop, Wishlist, Archive, Upcoming, Locker
+    document.addEventListener('click', (e) => {
+      const quickCart = e.target.closest('[data-quick-cart]');
+      if (quickCart) {
+        e.stopPropagation();
+        const item = state.shopById.get(quickCart.dataset.quickCart);
+        if (item) toggleCartItem(item);
+        return;
+      }
+
+      const openShop = e.target.closest('[data-open-shop]');
+      if (openShop) {
+        const item = state.shopById.get(openShop.dataset.openShop);
+        if (item) openItemModal(item);
+        return;
+      }
+
+      const remCart = e.target.closest('[data-remove-cart]');
+      if (remCart) {
+        const item = state.cart.find((c) => c.id === remCart.dataset.removeCart);
+        if (item) toggleCartItem(item);
+        return;
+      }
+
+      const remWish = e.target.closest('[data-remove-wish]');
+      if (remWish) {
+        e.stopPropagation();
+        const w = state.wishlist.find((x) => x.id === remWish.dataset.removeWish);
+        if (w) toggleWishlistItem(w);
+        return;
+      }
+
+      const openWish = e.target.closest('[data-open-wish]');
+      if (openWish) {
+        const wid = openWish.dataset.openWish;
+        const shopMatch = state.shopById.get(wid);
+        if (shopMatch) { openItemModal(shopMatch); return; }
+        const cos = state.cosmeticsById.get(wid) || state.cosmeticsById.get(wid.toLowerCase());
+        if (cos) {
+          openItemModal({
+            id: cos.i, cosmetic_id: cos.i, name: cos.n, rarity: cos.r, set: cos.st,
+            final_price: cos.p, src: cos.src, fngg_id: cos.fg, image: cos.img,
+            last_seen: cos.ls, appearances: cos.c
+          });
+          return;
+        }
+        const w = state.wishlist.find((x) => x.id === wid);
+        if (w) openItemModal({ id: w.id, name: w.name, image: w.image, fngg_id: w.fngg_id, rarity: w.rarity });
+        return;
+      }
+
+      const cosCard = e.target.closest('#lockerGrid [data-cosmetic-id]');
+      if (cosCard) {
+        const cid = cosCard.dataset.cosmeticId;
+        const cos = state.cosmeticsById.get(cid);
+        if (!cos) return;
+        if (state.lockerQuickMark) {
+          const owned = isCosmeticOwned(cid);
+          toggleLockerIds([cid], !owned);
+          cosCard.classList.toggle('owned', !owned);
+          const thumb = cosCard.querySelector('.cat-thumb');
+          const badge = thumb && thumb.querySelector('.card-badges-tl');
+          if (!owned && !badge && thumb) {
+            thumb.insertAdjacentHTML('beforeend', '<div class="card-badges-tl"><span class="badge-owned">✓ Мой</span></div>');
+          } else if (owned && badge) {
+            badge.remove();
+          }
+          renderLockerSummary();
+        } else {
+          openItemModal({
+            id: cos.i, cosmetic_id: cos.i, name: cos.n, rarity: cos.r, set: cos.st,
+            final_price: cos.p, src: cos.src, fngg_id: cos.fg, image: cos.img,
+            last_seen: cos.ls, appearances: cos.c
+          });
+        }
+        return;
+      }
+
+      const upCard = e.target.closest('[data-open-upcoming]');
+      if (upCard && state.upcomingData) {
+        const it = (state.upcomingData.items || []).find((x) => x.id === upCard.dataset.openUpcoming);
+        if (it) openItemModal(it);
+        return;
+      }
+
+      const archDateBtn = e.target.closest('[data-archive-date]');
+      if (archDateBtn) {
+        const d = archDateBtn.dataset.archiveDate;
+        state.activeArchiveDate = d;
+        document.querySelectorAll('[data-archive-date]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.archiveDate === d);
+        });
+        renderArchiveDate(d);
+        return;
+      }
+
+      const archCard = e.target.closest('[data-open-archive]');
+      if (archCard) {
+        const [dateStr, itemId] = archCard.dataset.openArchive.split('|');
+        const snap = state.archiveCache.get(dateStr);
+        const it = snap && (snap.items || []).find((x) => x.id === itemId);
+        if (it) openItemModal(it);
+        return;
+      }
+
+      const delSeller = e.target.closest('[data-del-seller]');
+      if (delSeller) {
+        const sid = delSeller.dataset.delSeller;
+        state.customSellers = state.customSellers.filter((s) => s.id !== sid);
+        if (state.selectedSellerId === sid) state.selectedSellerId = 'turkey_official';
+        saveUserState();
+        renderSettingsSubtab();
+        populateSellerDropdown();
+        showToast('Пресет удалён');
+      }
+    });
+
+    // Cart controls
+    $('cartBalance').addEventListener('input', (e) => {
+      state.cartBalance = Math.max(0, Number(e.target.value) || 0);
+      saveUserState();
+      renderCart();
+    });
+    $('cartOwnedDiscount').addEventListener('input', (e) => {
+      state.cartOwnedDiscount = Math.max(0, Number(e.target.value) || 0);
+      saveUserState();
+      renderCart();
+    });
+    $('cartIncludeCrew').addEventListener('change', (e) => {
+      state.cartIncludeCrew = e.target.checked;
+      saveUserState();
+      renderCart();
+    });
+    $('cartSellerSelect').addEventListener('change', (e) => {
+      state.selectedSellerId = e.target.value;
+      saveUserState();
+      renderCart();
+      renderLockerSummary();
+    });
+    $('clearCartBtn').addEventListener('click', () => {
+      state.cart = [];
+      saveUserState();
+      updateBadges();
+      renderCart();
+      renderShop();
+      showToast('Корзина очищена');
+    });
+    $('shareCartBtn').addEventListener('click', shareCartToTelegram);
+
+    // Locker controls
+    $('addBpSeasonBtn').addEventListener('click', addFullBattlePassSeason);
+    $('lockerQuickMarkBtn').addEventListener('click', () => {
+      state.lockerQuickMark = !state.lockerQuickMark;
+      const btn = $('lockerQuickMarkBtn');
+      btn.textContent = `⚡ Быстрая отметка: ${state.lockerQuickMark ? 'ВКЛ' : 'ВЫКЛ'}`;
+      btn.classList.toggle('active-toggle', state.lockerQuickMark);
+    });
+    $('lockerOnlyOwnedBtn').addEventListener('click', () => {
+      state.lockerOnlyOwned = !state.lockerOnlyOwned;
+      $('lockerOnlyOwnedBtn').classList.toggle('active-toggle', state.lockerOnlyOwned);
+      filterLockerCatalog();
+    });
+
+    let lockerDebounce = null;
+    $('lockerSearch').addEventListener('input', () => {
+      clearTimeout(lockerDebounce);
+      lockerDebounce = setTimeout(filterLockerCatalog, 150);
+    });
+    for (const fid of ['lockerTypeFilter', 'lockerSourceFilter', 'lockerRarityFilter']) {
+      $(fid).addEventListener('change', filterLockerCatalog);
+    }
+
+    // Wishlist actions
+    $('exportWishlistBtn').addEventListener('click', exportWishlistJson);
+    $('shareWishlistBtn').addEventListener('click', () => {
+      if (!state.wishlist.length) { showToast('Вишлист пуст'); return; }
+      const txt = '⭐ Мой вишлист Fortnite Hub:\n' + state.wishlist.map((w) => `• ${w.name}`).join('\n');
+      shareTextToTelegram(txt);
+    });
+
+    // More sub-tabs
+    $('moreSubnav').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-more-sub]');
+      if (btn) switchMoreSubtab(btn.dataset.moreSub);
+    });
+    $('upcomingSearch').addEventListener('input', renderUpcoming);
+
+    // Live Stats
+    $('statsSaveBtn').addEventListener('click', () => {
+      state.statsConfig = {
+        nick: ($('statsNickInput').value || '').trim(),
+        apiKey: ($('statsApiKeyInput').value || '').trim()
+      };
+      saveUserState();
+      fetchLivePlayerStats(false);
+    });
+    $('statsRefreshBtn').addEventListener('click', () => fetchLivePlayerStats(false));
+
+    // Sellers & Backup
+    $('addSellerForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = $('newSellerName').value.trim();
+      if (!name) return;
+      const preset = {
+        id: 'custom_' + Date.now(),
+        name,
+        currency: $('newSellerCurrency').value,
+        builtin: false,
+        packs: {
+          1000: Number($('newSeller1000').value) || 0,
+          2800: Number($('newSeller2800').value) || 0,
+          5000: Number($('newSeller5000').value) || 0,
+          13500: Number($('newSeller13500').value) || 0
+        },
+        crew: Number($('newSellerCrew').value) || 0,
+        gift100: Number($('newSellerGift100').value) || 0
+      };
+      state.customSellers.push(preset);
+      state.selectedSellerId = preset.id;
+      saveUserState();
+      e.target.reset();
+      renderSettingsSubtab();
+      populateSellerDropdown();
+      showToast(`Пресет «${name}» добавлен`);
+    });
+
+    $('exportBackupBtn').addEventListener('click', exportFullBackup);
+    $('importBackupInput').addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        importFullBackup(e.target.files[0]);
+        e.target.value = '';
+      }
+    });
+
+    // Modal close
+    $('modalCloseBtn').addEventListener('click', closeModal);
+    $('modalBackdrop').addEventListener('click', closeModal);
+
+    // Desktop Keyboard Shortcuts (RedmiBook 16 2024: /, Esc, 1-5)
+    document.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName || '').toLowerCase();
+      const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
+
+      if (e.key === 'Escape') {
+        if (!$('itemModal').classList.contains('hidden')) {
+          closeModal();
+        } else if (isTyping) {
+          e.target.blur();
+        }
+        return;
+      }
+
+      if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === '/') {
+        e.preventDefault();
+        const searchId = state.activeTab === 'locker' ? 'lockerSearch' : 'shopSearch';
+        const inp = $(searchId);
+        if (inp) {
+          inp.focus();
+          inp.select();
+        }
+        return;
+      }
+
+      const tabMap = { '1': 'shop', '2': 'cart', '3': 'locker', '4': 'wishlist', '5': 'more' };
+      if (tabMap[e.key]) {
+        e.preventDefault();
+        switchTab(tabMap[e.key]);
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Bootstrap
+  // ---------------------------------------------------------------------------
+
+  async function init() {
+    if (tg) {
+      try {
+        tg.ready();
+        tg.expand();
+        if (tg.setHeaderColor) tg.setHeaderColor('#0b1224');
+        if (tg.setBackgroundColor) tg.setBackgroundColor('#080d1a');
+      } catch (_) {}
+    }
+
+    startCountdownTimer();
+    bindEvents();
+    await loadUserState();
+
+    // Load fresh rates & today's shop in parallel
+    const [ratesRes, shopRes] = await Promise.allSettled([
+      fetch('rates.json').then((r) => (r.ok ? r.json() : null)),
+      fetch('shop_data.json').then((r) => (r.ok ? r.json() : null))
+    ]);
+
+    if (ratesRes.status === 'fulfilled' && ratesRes.value) {
+      state.rates = { ...DEFAULT_RATES, ...ratesRes.value };
+    }
+
+    if (shopRes.status === 'fulfilled' && shopRes.value) {
+      state.shopData = shopRes.value;
+      state.shopById.clear();
+      for (const it of state.shopData.items || []) {
+        state.shopById.set(it.id, it);
+      }
+      if ($('shopDateBadge')) {
+        $('shopDateBadge').textContent = state.shopData.date_ru || state.shopData.date || 'Сегодня';
+      }
+    } else if ($('shopDateBadge')) {
+      $('shopDateBadge').textContent = 'Ожидает сборки';
+    }
+
+    updateBadges();
+    renderWishlistMatchBanner();
+    renderShop();
+    populateSellerDropdown();
+
+    // Handle Telegram startapp=YYYY-MM-DD or ?date=YYYY-MM-DD deep link
+    const params = new URLSearchParams(window.location.search);
+    const startDate = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || params.get('date') || '';
+    if (startDate && /^\d{4}-\d{2}-\d{2}$/.test(startDate) && state.shopData && startDate !== state.shopData.date) {
+      switchTab('more');
+      switchMoreSubtab('archive');
+      loadArchiveIndex(startDate);
+    }
+
+    // Auto-load live player stats in background if saved once in CloudStorage
+    if (state.statsConfig.nick && state.statsConfig.apiKey) {
+      fetchLivePlayerStats(true);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
 })();
