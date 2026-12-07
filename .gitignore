@@ -1,0 +1,13 @@
+# Generated local tile cache & heavy indexes (deployed via GitHub Pages artifact, never committed)
+web/tiles/
+web/cosmetics_index.json
+web/upcoming_data.json
+web/rates.json
+
+# Python cache & local environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.DS_Store
