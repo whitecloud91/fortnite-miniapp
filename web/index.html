@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0A0D16">
+  <title>Fortnite Hub — Магазин как в игре</title>
+
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Russo+One&family=Sofia+Sans+Extra+Condensed:ital,wght@0,700;0,800;1,800;1,900&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- Top Header + Desktop Navigation -->
+    <header class="header">
+      <div class="header-inner">
+        <div class="header-top">
+          <div class="brand">
+            <div class="brand-title-row">
+              <h1 class="brand-title">FORTNITE HUB</h1>
+              <span id="total-badge" class="total-badge">0</span>
+              <span id="live-countdown" class="countdown-pill" title="До обновления магазина (00:00 UTC / 03:00 МСК)">⏱ --:--:--</span>
+            </div>
+            <p id="shop-date" class="shop-date">Загрузка данных...</p>
+          </div>
+
+          <!-- Desktop Top Nav (RedmiBook 16 2024, >= 900px) -->
+          <nav class="desktop-nav" aria-label="Разделы приложения">
+            <button class="nav-btn active" type="button" data-view="shop">🛒 Магазин</button>
+            <button class="nav-btn" type="button" data-view="cart">
+              🛍 Корзина <span class="nav-pill-count hidden" data-badge="cart">0</span>
+            </button>
+            <button class="nav-btn" type="button" data-view="locker">
+              🎒 Шкафчик и База <span class="nav-pill-count hidden" data-badge="locker">0</span>
+            </button>
+            <button class="nav-btn" type="button" data-view="wishlist">
+              ⭐ Вишлист <span class="nav-pill-count hidden" data-badge="wishlist">0</span>
+            </button>
+            <button class="nav-btn" type="button" data-view="more">✨ Ещё</button>
+          </nav>
+
+          <button id="grid-toggle-btn" class="grid-toggle-btn" type="button" aria-label="Размер сетки" title="Переключить плотность сетки">
+            <span class="grid-toggle-label">3×</span>
+          </button>
+        </div>
+
+        <!-- Shop-only Search + Filters -->
+        <div id="shop-controls" class="controls-row">
+          <div class="search-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="M20 20L16.65 16.65" stroke-linecap="round"></path>
+            </svg>
+            <input
+              id="search-input"
+              class="search-input"
+              type="search"
+              inputmode="search"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Поиск скина, секции, серии... (/)"
+              aria-label="Поиск по магазину"
+            >
+            <button id="search-clear" class="search-clear hidden" type="button" aria-label="Очистить поиск">✕</button>
+          </div>
+
+          <label class="toggle-chip" title="Показать только сегодняшние новинки">
+            <input id="only-new-checkbox" type="checkbox">
+            <span class="toggle-pill"><span class="toggle-dot"></span><span>Новинки</span></span>
+          </label>
+
+          <label class="toggle-chip" title="Показать Обувь, Транспорт и Джем-треки">
+            <input id="show-extras-checkbox" type="checkbox">
+            <span class="toggle-pill"><span class="toggle-dot"></span><span>+ Обувь/Авто/Треки</span></span>
+          </label>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===================== VIEW 1: SHOP ===================== -->
+    <section id="view-shop" class="app-view">
+      <!-- Shop Mode Bar (In-Game Sections vs Categories) -->
+      <div class="mode-bar">
+        <div class="mode-bar-inner">
+          <div class="mode-switch" role="tablist" aria-label="Режим витрины">
+            <button id="mode-ingame-btn" class="mode-btn active" type="button">🎮 Как в игре</button>
+            <button id="mode-cats-btn" class="mode-btn" type="button">📂 По категориям</button>
+          </div>
+
+          <div id="sort-pills-wrap" class="sort-pills hidden">
+            <button id="sort-rarity-btn" class="sort-pill active" type="button">Редкость ↓</button>
+            <button id="sort-price-btn" class="sort-pill" type="button">Цена ↓</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sticky Category Tabs (shown in Category mode) -->
+      <nav id="tabs-bar" class="tabs-bar hidden" aria-label="Категории магазина">
+        <div id="tabs-scroll" class="tabs-scroll" role="tablist"></div>
+      </nav>
+
+      <main class="main-content">
+        <div id="wishlist-shop-banner" class="alert-banner hidden"></div>
+
+        <div id="loading-state" class="state-box">
+          <div class="spinner"></div>
+          <p>Загружаем актуальный магазин...</p>
+        </div>
+
+        <div id="error-state" class="state-box hidden">
+          <p class="state-title">Не удалось загрузить магазин</p>
+          <p id="error-message" class="state-sub"></p>
+          <button id="retry-btn" class="primary-btn" type="button">Повторить</button>
+        </div>
+
+        <div id="empty-state" class="state-box hidden">
+          <p class="state-title">Ничего не найдено</p>
+          <p class="state-sub">Измените запрос или отключите фильтр новинок.</p>
+        </div>
+
+        <div id="catalog-root" class="catalog-root"></div>
+      </main>
+    </section>
+
+    <!-- ===================== VIEW 2: CART & CALCULATOR ===================== -->
+    <section id="view-cart" class="app-view hidden">
+      <main class="main-content">
+        <div class="view-header">
+          <div>
+            <h2 class="view-title">🛍 Корзина и калькулятор V-Bucks</h2>
+            <p class="view-sub">Точный подбор самых дешёвых паков докупки и сравнение с подарком от продавца</p>
+          </div>
+          <div class="view-actions">
+            <button id="cart-share-btn" class="secondary-btn" type="button">Поделиться</button>
+            <button id="cart-clear-btn" class="danger-btn" type="button">Очистить</button>
+          </div>
+        </div>
+
+        <div class="cart-layout">
+          <div class="panel">
+            <h3 class="panel-title">Выбранные товары (<span id="cart-count-title">0</span>)</h3>
+            <div id="cart-items-list" class="item-list"></div>
+          </div>
+
+          <div class="panel">
+            <h3 class="panel-title">Калькулятор докупки</h3>
+            <div class="form-grid">
+              <label class="field">
+                <span class="field-label">Мой баланс (V-Bucks)</span>
+                <input id="calc-balance" class="input" type="number" min="0" step="50" value="0">
+              </label>
+              <label class="field">
+                <span class="field-label">Скидка за имеющиеся части (V)</span>
+                <input id="calc-discount" class="input" type="number" min="0" step="50" value="0">
+              </label>
+            </div>
+            <div class="form-grid">
+              <label class="field">
+                <span class="field-label">Продавец / прайс-лист</span>
+                <select id="calc-seller" class="input"></select>
+              </label>
+              <label class="field checkbox-field">
+                <input id="calc-crew" type="checkbox">
+                <span>Учитывать Отряд Fortnite (+1 000 V)</span>
+              </label>
+            </div>
+            <div id="calc-summary" class="calc-summary"></div>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- ===================== VIEW 3: SAFE LOCKER & ENCYCLOPEDIA ===================== -->
+    <section id="view-locker" class="app-view hidden">
+      <main class="main-content">
+        <div class="view-header">
+          <div>
+            <h2 class="view-title">🎒 Мой шкафчик и полная база Fortnite</h2>
+            <p class="view-sub">100% без входа в Epic · оценка в V-Bucks / ₽ / ₺ · выбор целых сезонов БП в 1 клик · видео-обзоры</p>
+          </div>
+          <div class="view-actions">
+            <button id="locker-export-btn" class="secondary-btn" type="button">Экспорт JSON</button>
+          </div>
+        </div>
+
+        <div id="locker-stats" class="kpi-grid"></div>
+        <div id="locker-breakdown" class="panel"></div>
+
+        <!-- Bulk BP Season Picker (Fast Locker Filling!) -->
+        <div class="panel bulk-bp-panel">
+          <div class="bulk-bp-row">
+            <span class="bulk-bp-label">⚡ Быстро добавить весь Боевой пропуск сезона:</span>
+            <div class="bulk-bp-controls">
+              <select id="bp-season-select" class="input"></select>
+              <button id="bp-season-add-btn" class="primary-btn" type="button">+ Добавить сезон</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="subtabs-row">
+          <button id="locker-tab-owned" class="subtab-btn active" type="button">Мои предметы</button>
+          <button id="locker-tab-browse" class="subtab-btn" type="button">📚 Вся база Fortnite (с видео)</button>
+        </div>
+
+        <div class="locker-filters">
+          <input id="locker-search" class="input" type="search" placeholder="Поиск по базе (Мидас, Marvel, Г2С2, комплект)...">
+          <select id="locker-cat-filter" class="input">
+            <option value="all">Все типы</option>
+            <option value="o">👕 Скины</option>
+            <option value="e">💃 Эмоции</option>
+            <option value="p">⛏ Кирки</option>
+            <option value="g">🪂 Дельтапланы</option>
+          </select>
+          <select id="locker-source-filter" class="input">
+            <option value="all">Любой источник</option>
+            <option value="shop">🛒 Магазин</option>
+            <option value="bp">🏆 Боевой пропуск</option>
+            <option value="video">▶ С видео-обзором</option>
+          </select>
+        </div>
+
+        <div id="locker-loading" class="state-box hidden">
+          <div class="spinner"></div>
+          <p>Загружаем базу косметики...</p>
+        </div>
+
+        <div id="locker-grid" class="mini-grid"></div>
+        <div id="locker-sentinel" class="scroll-sentinel"></div>
+      </main>
+    </section>
+
+    <!-- ===================== VIEW 4: GLOBAL WISHLIST ===================== -->
+    <section id="view-wishlist" class="app-view hidden">
+      <main class="main-content">
+        <div class="view-header">
+          <div>
+            <h2 class="view-title">⭐ Вишлист и Снайпер</h2>
+            <p class="view-sub">Добавляй любые предметы из магазина или базы — при появлении сегодня они подсвечиваются сверху</p>
+          </div>
+          <div class="view-actions">
+            <button id="wish-share-btn" class="secondary-btn" type="button">Поделиться</button>
+            <button id="wish-export-sniper-btn" class="primary-btn" type="button">Экспорт wishlist.json</button>
+          </div>
+        </div>
+
+        <div id="wish-today-hits" class="panel hidden"></div>
+
+        <div class="panel">
+          <div class="panel-header-row">
+            <h3 class="panel-title">Список ожидания (<span id="wish-count-title">0</span>)</h3>
+            <button id="wish-add-from-base-btn" class="secondary-btn" type="button">+ Найти в базе</button>
+          </div>
+          <div id="wish-list" class="item-list"></div>
+        </div>
+      </main>
+    </section>
+
+    <!-- ===================== VIEW 5: MORE ===================== -->
+    <section id="view-more" class="app-view hidden">
+      <main class="main-content">
+        <div class="subtabs-row">
+          <button class="subtab-btn active" type="button" data-more="upcoming">🆕 Скоро в игре</button>
+          <button class="subtab-btn" type="button" data-more="archive">📅 Архив ротаций</button>
+          <button class="subtab-btn" type="button" data-more="stats">📊 Статистика</button>
+          <button class="subtab-btn" type="button" data-more="settings">⚙️ Продавцы и бэкап</button>
+        </div>
+
+        <div id="more-upcoming" class="more-pane">
+          <div class="view-header">
+            <div>
+              <h2 class="view-title">🆕 Новинки последнего патча</h2>
+              <p id="upcoming-meta" class="view-sub">Загрузка данных...</p>
+            </div>
+          </div>
+          <div id="upcoming-grid" class="mini-grid"></div>
+        </div>
+
+        <div id="more-archive" class="more-pane hidden">
+          <div class="view-header">
+            <div>
+              <h2 class="view-title">📅 Архив ротаций магазина</h2>
+              <p class="view-sub">Снимки прошлых дней (до 30 дней)</p>
+            </div>
+          </div>
+          <div id="archive-days" class="archive-days"></div>
+          <div id="archive-content"></div>
+        </div>
+
+        <div id="more-stats" class="more-pane hidden">
+          <div class="panel">
+            <h3 class="panel-title">📊 Живая публичная статистика игрока (0% риск бана)</h3>
+            <p class="panel-note">
+              Сохрани свой никнейм и бесплатный ключ с <code>dash.fortnite-api.com</code> один раз — статистика будет обновляться автоматически при каждом открытии вкладки.
+            </p>
+            <div class="form-grid">
+              <label class="field">
+                <span class="field-label">Никнейм Epic Games</span>
+                <input id="stats-nick" class="input" type="text" placeholder="Твой ник в Fortnite">
+              </label>
+              <label class="field">
+                <span class="field-label">Бесплатный ключ fortnite-api.com</span>
+                <input id="stats-key" class="input" type="password" placeholder="Сохраняется в Telegram CloudStorage">
+              </label>
+            </div>
+            <button id="stats-fetch-btn" class="primary-btn" type="button">Обновить статистику</button>
+            <div id="stats-result" class="stats-result"></div>
+          </div>
+        </div>
+
+        <div id="more-settings" class="more-pane hidden">
+          <div class="panel">
+            <h3 class="panel-title">💱 Курсы валют (обновляются ежедневно)</h3>
+            <p id="fx-meta" class="panel-note">Загрузка курсов...</p>
+            <div class="form-grid">
+              <label class="field">
+                <span class="field-label">Курс 1 TRY в рублях (₽)</span>
+                <input id="fx-try-rub" class="input" type="number" step="0.01" min="0.1">
+              </label>
+              <label class="field">
+                <span class="field-label">Сбросить к автокурсу</span>
+                <button id="fx-reset-btn" class="secondary-btn" type="button">Обновить из rates.json</button>
+              </label>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header-row">
+              <h3 class="panel-title">🏪 Продавцы и прайсы (FunPay / Telegram-боты)</h3>
+              <button id="seller-add-btn" class="secondary-btn" type="button">+ Добавить продавца</button>
+            </div>
+            <div id="sellers-list" class="sellers-list"></div>
+          </div>
+
+          <div class="panel">
+            <h3 class="panel-title">💾 Резервная копия (Telegram CloudStorage + JSON)</h3>
+            <p class="panel-note">
+              Все данные автоматически синхронизируются между RedmiBook и Redmi Note через облако Telegram. Можно также скачать или импортировать JSON-файл.
+            </p>
+            <div class="view-actions">
+              <button id="backup-export-btn" class="primary-btn" type="button">Скачать бэкап JSON</button>
+              <label class="secondary-btn file-btn">
+                Импортировать JSON
+                <input id="backup-import-input" type="file" accept=".json,application/json" hidden>
+              </label>
+            </div>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- Mobile Bottom Navigation Bar (Redmi Note 14 4G) -->
+    <nav class="bottom-nav" aria-label="Нижняя навигация">
+      <button class="bottom-nav-btn active" type="button" data-view="shop">
+        <span class="bn-ico">🛒</span>
+        <span class="bn-lbl">Магазин</span>
+      </button>
+      <button class="bottom-nav-btn" type="button" data-view="cart">
+        <span class="bn-ico">🛍<span class="bn-badge hidden" data-badge="cart">0</span></span>
+        <span class="bn-lbl">Корзина</span>
+      </button>
+      <button class="bottom-nav-btn" type="button" data-view="locker">
+        <span class="bn-ico">🎒<span class="bn-badge hidden" data-badge="locker">0</span></span>
+        <span class="bn-lbl">Шкафчик</span>
+      </button>
+      <button class="bottom-nav-btn" type="button" data-view="wishlist">
+        <span class="bn-ico">⭐<span class="bn-badge hidden" data-badge="wishlist">0</span></span>
+        <span class="bn-lbl">Вишлист</span>
+      </button>
+      <button class="bottom-nav-btn" type="button" data-view="more">
+        <span class="bn-ico">✨</span>
+        <span class="bn-lbl">Ещё</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Bottom Sheet Item Modal (with Lazy YouTube Showcase Video!) -->
+  <div id="item-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div id="modal-backdrop" class="modal-backdrop"></div>
+    <div class="modal-sheet">
+      <div class="modal-handle-wrap"><div class="modal-handle"></div></div>
+      <button id="modal-close" class="modal-close" type="button" aria-label="Закрыть">✕</button>
+
+      <div class="modal-scroll">
+        <div id="modal-art-wrap" class="modal-art-wrap">
+          <div id="modal-shader" class="modal-shader"></div>
+          <img id="modal-img" class="modal-img" alt="" referrerpolicy="no-referrer">
+          <span id="modal-badge" class="modal-badge"></span>
+          <button id="modal-video-btn" class="video-trigger-btn hidden" type="button">▶ Видео-обзор</button>
+        </div>
+
+        <div id="modal-video-box" class="modal-video-box hidden"></div>
+
+        <div class="modal-body">
+          <div class="modal-tags">
+            <span id="modal-rarity-pill" class="modal-pill"></span>
+            <span id="modal-category-pill" class="modal-pill modal-pill-muted"></span>
+            <span id="modal-out-pill" class="modal-pill modal-pill-muted hidden"></span>
+          </div>
+
+          <h2 id="modal-title" class="modal-title"></h2>
+          <p id="modal-title-en" class="modal-title-en hidden"></p>
+          <p id="modal-set" class="modal-set hidden"></p>
+
+          <div class="modal-actions-grid">
+            <button id="modal-cart-btn" class="action-btn" type="button">🛍 В корзину</button>
+            <button id="modal-wish-btn" class="action-btn" type="button">⭐ В вишлист</button>
+            <button id="modal-locker-btn" class="action-btn" type="button">🎒 В шкафчик</button>
+          </div>
+
+          <div class="modal-price-row">
+            <div class="modal-price-main">
+              <img class="vbuck-icon-lg" src="https://fortnite-api.com/images/vbuck.png" alt="V-Bucks" referrerpolicy="no-referrer">
+              <span id="modal-price" class="modal-price-value"></span>
+              <span id="modal-regular-price" class="modal-regular-price hidden"></span>
+            </div>
+            <span id="modal-fiat-est" class="modal-status-label"></span>
+          </div>
+
+          <div id="modal-owned-note" class="owned-note hidden"></div>
+
+          <div class="modal-desc-block">
+            <p id="modal-desc-ru" class="modal-desc-ru"></p>
+            <p id="modal-desc-en" class="modal-desc-en hidden"></p>
+          </div>
+
+          <div class="modal-stats-grid">
+            <div class="stat-card">
+              <span class="stat-label">Первый выход</span>
+              <span id="modal-first-release" class="stat-value">—</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Отсутствовал</span>
+              <span id="modal-days-absent" class="stat-value">—</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">В магазине подряд</span>
+              <span id="modal-days-row" class="stat-value">—</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Появлений в игре</span>
+              <span id="modal-appearances" class="stat-value">—</span>
+            </div>
+          </div>
+
+          <section id="modal-inside-section" class="modal-inside hidden">
+            <h3 class="modal-inside-title">Предметы в комплекте</h3>
+            <ul id="modal-inside-list" class="modal-inside-list"></ul>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
