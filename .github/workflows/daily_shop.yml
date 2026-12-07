@@ -90,6 +90,7 @@ jobs:
       - name: Checkout updated repository
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
 
       - name: Set up Python 3.11 for notification
