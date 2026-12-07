@@ -1,18 +1,16 @@
-name: Daily Fortnite Shop Update & Deploy
+name: Daily Fortnite Shop Hub
 
-# Triggered ONLY by cron-job.org (03:17 MSK) or manual Run workflow
-# Built-in GitHub schedule cron is intentionally removed to prevent duplicate delayed notifications.
 on:
   workflow_dispatch:
     inputs:
       force_notify:
-        description: 'Принудительно отправить пост в Telegram (даже если сегодня уже был)'
+        description: "Force resend Telegram notification even if already sent today"
         required: false
-        default: 'false'
+        default: "false"
         type: choice
         options:
-          - 'false'
-          - 'true'
+          - "false"
+          - "true"
 
 permissions:
   contents: write
@@ -20,11 +18,12 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages"
+  group: "fortnite-hub-daily"
   cancel-in-progress: false
 
 jobs:
   build:
+    name: Build Shop Data & Tiles
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -32,98 +31,92 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Python 3.11
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-          cache: 'pip'
+          python-version: "3.11"
+          cache: "pip"
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Build shop, in-game sections, local tiles, cosmetics encyclopedia, FX rates & archive
-        env:
-          FORTNITE_API_KEY: ${{ secrets.FORTNITE_API_KEY }}
+      - name: Build shop data, encyclopedia, rates and tiles
         run: python update_shop.py --build-only
 
-      - name: Commit and push history.json, prices_db.json, web/shop_data.json and web/archive/
+      - name: Commit updated databases and shop snapshot
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add history.json prices_db.json web/shop_data.json
-          if [ -d "web/archive" ]; then
-            git add web/archive/
-          fi
-          if git diff --staged --quiet; then
-            echo "No changes to commit."
+          git add history.json prices_db.json web/shop_data.json web/archive/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(shop): update daily shop $(date -u +%Y-%m-%d)"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           else
-            git commit -m "chore(shop): update daily shop, prices_db, history and archive [skip ci]"
-            git pull --rebase origin "${{ github.ref_name }}"
-            git push origin "HEAD:${{ github.ref_name }}"
+            echo "No tracked data changes to commit."
           fi
 
-      - name: Setup GitHub Pages
+      - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload web/ artifact for GitHub Pages
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: 'web'
+          path: web
 
   deploy_and_notify:
+    name: Deploy Pages & Notify Telegram
     needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
-      - name: Wait for GitHub artifact index sync
+      - name: Wait 15s for artifact propagation
         run: sleep 15
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
 
-      - name: Checkout updated repository
+      - name: Checkout latest branch commit
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
-          fetch-depth: 0
 
-      - name: Set up Python 3.11 for notification
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
+          cache: "pip"
 
-      - name: Install notification dependencies
-        run: pip install requests Pillow
+      - name: Install dependencies
+        run: pip install -r requirements.txt
 
-      - name: Send Telegram notification (idempotent — max once per shop date)
+      - name: Send Telegram notification
         env:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
-          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          TG_CHANNEL_ID: ${{ secrets.TG_CHANNEL_ID }}
           TG_APP_LINK: ${{ secrets.TG_APP_LINK }}
           WEBAPP_URL: ${{ secrets.WEBAPP_URL || steps.deployment.outputs.page_url }}
-          FORCE_NOTIFY: ${{ github.event.inputs.force_notify || 'false' }}
         run: |
-          if [ "$FORCE_NOTIFY" = "true" ]; then
+          if [ "${{ inputs.force_notify }}" = "true" ]; then
             python update_shop.py --notify-only --force-notify
           else
             python update_shop.py --notify-only
           fi
 
-      - name: Record last_notified_date in history.json
+      - name: Commit last_notified_date in history.json
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add history.json
-          if git diff --staged --quiet; then
-            echo "No notification date change."
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(notify): record notification date $(date -u +%Y-%m-%d)"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           else
-            git commit -m "chore(notify): mark shop date as notified [skip ci]"
-            git pull --rebase origin "${{ github.ref_name }}"
-            git push origin "HEAD:${{ github.ref_name }}"
+            echo "Notification state unchanged."
           fi
