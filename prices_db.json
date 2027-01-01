@@ -1185,5 +1185,21 @@
   "EID_IcedOut": 400,
   "Shoes_StrandModeGuava": 800,
   "Shoes_TaperSlinkAcre": 1000,
-  "Shoes_BreathTaleLinea": 1000
+  "Shoes_BreathTaleLinea": 1000,
+  "EID_GuardHence": 500,
+  "Backpack_SteelyKendama": 200,
+  "Backpack_SushiAware": 300,
+  "EID_Chug": 200,
+  "Shoes_GuardHence": 1000,
+  "Pickaxe_SushiAware": 800,
+  "EID_TearErrand": 500,
+  "CID_920_Athena_Commando_M_PartyTrooper": 1200,
+  "Backpack_GuardHence": 300,
+  "Backpack_JigsawWaste": 300,
+  "Pickaxe_SteelyKendama": 800,
+  "Glider_ID_052_Bedazzled": 500,
+  "Backpack_TearErrand": 300,
+  "Wrap_BrightDisk": 500,
+  "Wrap_GuardHence": 500,
+  "Wrap_SteelyKendama": 500
 }
